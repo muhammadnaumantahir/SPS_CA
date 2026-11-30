@@ -150,7 +150,7 @@ def test_m5_rejects_invalid_python_syntax_without_running_project_tests(tmp_path
     assert "syntax error" in turn.assistant_message.lower()
     assert turn.learning_context["m5_review"]["python_ast_syntax"] == "failed"
     assert turn.learning_context["m5_review"]["external_project_tests_run"] is False
-    assert turn.output_code == "def value(x):\\n    return x\\n"
+    assert turn.output_code == "def value(x):\n    return x\n"
     assert turn.error and "invalid syntax" in turn.error.lower()
     assert turn.agent_run["status"] == "completed_with_findings"
 
