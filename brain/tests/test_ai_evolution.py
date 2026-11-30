@@ -59,3 +59,15 @@ def test_ai_evolution_requires_controlled_promotion_engine():
             existing_capabilities=[],
             observations=[],
         )
+
+def test_ai_capability_design_rejects_dynamic_imports():
+    source = chr(10).join([
+        "from capabilities.base import CapabilityContext, CapabilityResult",
+        "import importlib",
+        "SUPPORTED_LANGUAGES = ['python']",
+        "TRIGGER_PATTERN = 'x'",
+        "def run(context: CapabilityContext) -> CapabilityResult:",
+        "    return CapabilityResult.ok(summary='x')",
+    ])
+    with pytest.raises(ValueError, match="blocked module"):
+        AICapabilityDesigner._require_source(source)
