@@ -258,7 +258,7 @@ class CodeKnowledgeGraph:
                 targets = symbols_by_name.get(str(call_name), [])
                 for target in targets[:3]:
                     if target != source_id and len(edges) < 100000:
-                        edges.append({"source": source_id, "target": target, "type": "calls")}
+                        edges.append({"source": source_id, "target": target, "type": "calls"})}
         return nodes, edges
 
     def refresh(self) -> dict[str, Any]:
