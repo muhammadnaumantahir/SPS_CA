@@ -59,8 +59,12 @@ class AIEvolutionEngine:
                 "success_criteria": design.success_criteria,
                 "brain_provider": self.designer.provider_name,
                 "planner": "Layer 8 CapabilityGapPlanner",
+                "allowed_intents": list(base_plan.provenance.get("allowed_intents", ["code_modification"])),
+                "forbidden_intents": list(base_plan.provenance.get("forbidden_intents", ["test_generation"])),
             },
         )
+        allowed_intents = list(plan.provenance.get("allowed_intents", ["code_modification"]))
+        forbidden_intents = list(plan.provenance.get("forbidden_intents", ["test_generation"]))
         files = GeneratedCapabilityFiles(
             capability_code=design.source_code,
             tests_code=design.tests_code,
@@ -75,6 +79,9 @@ class AIEvolutionEngine:
                 "supported_languages": plan.supported_languages,
                 "target_languages": plan.supported_languages,
                 "generated": True,
+                "allowed_intents": allowed_intents,
+                "forbidden_intents": forbidden_intents,
+                "intent_class": next(iter(allowed_intents), "code_modification"),
                 "failure_pattern": "ai_capability_gap",
                 "trigger_tasks": [scenario_id],
                 "reuse_count": 0,
