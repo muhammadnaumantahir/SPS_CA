@@ -140,6 +140,7 @@ class BrainTaskPlanner:
         *,
         allowed_ids: set[str],
         capability_metadata: Optional[dict[str, dict[str, Any]]] = None,
+        language: str = "",
     ) -> list[BrainTask]:
         raw_tasks = data.get("tasks")
         if not isinstance(raw_tasks, list) or not raw_tasks:
@@ -172,8 +173,19 @@ class BrainTaskPlanner:
             forbidden_intents = set(str(value) for value in metadata.get("forbidden_intents", []) or [])
             if intent in forbidden_intents:
                 raise ValueError(f"Capability {capability_id} explicitly forbids intent {intent}")
-            if allowed_intents and intent not in allowed_intents:
+            has_allowed_policy = "allowed_intents" in metadata
+            if has_allowed_policy and intent not in allowed_intents:
                 raise ValueError(f"Capability {capability_id} does not allow intent {intent}")
+            supported_languages = {
+                str(value).strip().lower()
+                for value in (metadata.get("supported_languages") or [])
+                if str(value).strip()
+            }
+            requested_language = str(language or "").strip().lower()
+            if supported_languages and requested_language and requested_language not in {"unknown", "text"} and requested_language not in supported_languages:
+                raise ValueError(f"Capability {capability_id} does not support language {requested_language}")
+            if metadata.get("status") and str(metadata.get("status")) != "active":
+                raise ValueError(f"Capability {capability_id} is not active")
             if capability_id not in eligible:
                 generated_is_allowed = bool(metadata.get("generated")) and intent in allowed_intents
                 if not generated_is_allowed:
