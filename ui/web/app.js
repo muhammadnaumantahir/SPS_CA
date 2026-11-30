@@ -201,5 +201,92 @@ async function deleteMemory(id){
     $('memoryNotice').textContent=error.message;
   }
 }
-function switchView(view){ state.view=view; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.side-nav').forEach(v=>v.classList.toggle('active',v.dataset.view===view)); const target=$(`view-${view}`); if(target) target.classList.add('active'); $('pageTitle').textContent=view[0].toUpperCase()+view.slice(1); closeSidebar(); if(view==='agents') loadAgents(); if(view==='knowledge') loadKnowledge($('knowledgeQuery').value||''); if(view==='memory') loadMemories($('memorySearch').value||''); if(view==='architecture') loadArchitecture(); if(view==='capabilities') loadCapabilities(); if(view==='evolution') refreshEvolution(); }
-document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; $('memoryForm').onsubmit=saveMemory; $('memorySearch').oninput=()=>loadMemories($('memorySearch').value||''); $('knowledgeForm').onsubmit=e=>{e.preventDefault();loadKnowledge($('knowledgeQuery').value||'');}; $('knowledgeRefresh').onclick=()=>loadKnowledge($('knowledgeQuery').value||''); $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); });
+function reminderTimezone(){
+  return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
+}
+async function loadReminders(){
+  try {
+    const data=await api('/api/reminders');
+    const items=data.reminders||[];
+    $('reminderList').innerHTML=items.length?items.map(item=>{
+      const dueMs=Date.parse(item.due_at);
+      const overdue=item.status==='pending'&&Number.isFinite(dueMs)&&dueMs<=Date.now();
+      const status=item.status==='completed'?'completed':(overdue?'overdue':'upcoming');
+      const shownDate=Number.isFinite(dueMs)?new Date(dueMs).toLocaleString():'Unknown due time';
+      return `<article class="reminder-card ${esc(item.status||'pending')}"><div class="reminder-card-head"><strong>${esc(item.title||'Reminder')}</strong><span class="reminder-status ${status}">${status}</span></div><div class="reminder-due">${esc(shownDate)} · ${esc(item.timezone||'UTC')}</div>${item.notified_at?`<div class="reminder-due">Notification delivered ${esc(timeLabel(item.notified_at))}</div>`:''}${item.status==='completed'?'':`<div class="reminder-actions"><button type="button" onclick='completeReminder(${JSON.stringify(item.id)})'>Complete</button><button type="button" class="delete" onclick='deleteReminder(${JSON.stringify(item.id)})'>Delete</button></div>`}</article>`;
+    }).join(''):'<div class="empty-state">No reminders yet. Add one above to keep a task on your radar.</div>';
+  } catch(error) {
+    $('reminderList').innerHTML=`<div class="empty-state">${esc(error.message)}</div>`;
+  }
+}
+async function createReminder(event){
+  event.preventDefault();
+  const title=$('reminderTitle').value.trim();
+  const date=$('reminderDate').value;
+  const time=$('reminderTime').value;
+  if(!title||!date||!time) return;
+  const localDate=new Date(`${date}T${time}`);
+  if(Number.isNaN(localDate.getTime())){
+    $('reminderNotice').textContent='Please choose a valid local date and time.';
+    return;
+  }
+  if(localDate.getTime()<=Date.now()){
+    $('reminderNotice').textContent='Choose a future date and time for this reminder.';
+    return;
+  }
+  try {
+    await api('/api/reminders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,due_at:localDate.toISOString(),timezone:reminderTimezone()})});
+    $('reminderNotice').textContent='Reminder saved locally.';
+    $('reminderTitle').value='';
+    await loadReminders();
+  } catch(error) {
+    $('reminderNotice').textContent=error.message;
+  }
+}
+async function completeReminder(id){
+  try {
+    await api('/api/reminders/'+encodeURIComponent(id)+'/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    $('reminderNotice').textContent='Reminder completed.';
+    await loadReminders();
+  } catch(error) {
+    $('reminderNotice').textContent=error.message;
+  }
+}
+async function deleteReminder(id){
+  if(!window.confirm('Delete this reminder?')) return;
+  try {
+    await api('/api/reminders/'+encodeURIComponent(id),{method:'DELETE'});
+    $('reminderNotice').textContent='Reminder deleted.';
+    await loadReminders();
+  } catch(error) {
+    $('reminderNotice').textContent=error.message;
+  }
+}
+async function enableReminderNotifications(){
+  if(!('Notification' in window)){
+    $('reminderNotice').textContent='This browser does not support notifications. Reminders remain visible in this page.';
+    return;
+  }
+  try {
+    const permission=await Notification.requestPermission();
+    $('reminderNotice').textContent=permission==='granted'?'Browser notifications enabled while Mia is open.': 'Notifications were not enabled; reminders remain visible in this page.';
+    if(permission==='granted') await pollReminderNotifications();
+  } catch(error) {
+    $('reminderNotice').textContent=error.message;
+  }
+}
+async function pollReminderNotifications(){
+  if(!('Notification' in window)||Notification.permission!=='granted') return;
+  try {
+    const data=await api('/api/reminders/due');
+    const due=data.reminders||[];
+    for(const item of due){
+      new Notification('Mia reminder',{body:String(item.title||'Reminder due'),tag:'mia-reminder-'+String(item.id||'')});
+    }
+    if(due.length) await loadReminders();
+  } catch(error) {
+    // The reminder list remains available even if browser notifications fail.
+  }
+}
+function switchView(view){ state.view=view; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.side-nav').forEach(v=>v.classList.toggle('active',v.dataset.view===view)); const target=$(`view-${view}`); if(target) target.classList.add('active'); $('pageTitle').textContent=view[0].toUpperCase()+view.slice(1); closeSidebar(); if(view==='agents') loadAgents(); if(view==='knowledge') loadKnowledge($('knowledgeQuery').value||''); if(view==='memory') loadMemories($('memorySearch').value||''); if(view==='reminders') loadReminders(); if(view==='architecture') loadArchitecture(); if(view==='capabilities') loadCapabilities(); if(view==='evolution') refreshEvolution(); }
+document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; $('reminderTimezone').textContent='Timezone: '+reminderTimezone(); $('reminderForm').onsubmit=createReminder; $('enableReminderNotifications').onclick=enableReminderNotifications; $('refreshReminders').onclick=loadReminders; $('memoryForm').onsubmit=saveMemory; $('memorySearch').oninput=()=>loadMemories($('memorySearch').value||''); $('knowledgeForm').onsubmit=e=>{e.preventDefault();loadKnowledge($('knowledgeQuery').value||'');}; $('knowledgeRefresh').onclick=()=>loadKnowledge($('knowledgeQuery').value||''); $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); if('Notification' in window&&Notification.permission==='granted') await pollReminderNotifications(); window.setInterval(pollReminderNotifications,30000); });
