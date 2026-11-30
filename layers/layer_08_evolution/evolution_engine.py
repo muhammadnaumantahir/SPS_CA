@@ -470,7 +470,7 @@ def {names[2]}():
                 return TestRunResult(
                     passed=completed.returncode == 0,
                     tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", output)),
-                    tests_failed=len(re.findall(r"\\bFAILED\\b", output)),
+                    tests_failed=len(re.findall(r"\bFAILED\b", output)),
                     coverage_percent=self._parse_coverage(output),
                     output=(
                         "Validation mode: disposable project copy; 120-second timeout; "
