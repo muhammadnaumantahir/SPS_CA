@@ -341,22 +341,33 @@ class Handler(BaseHTTPRequestHandler):
                         "language_evidence": evidence, "capabilities": service.capability_catalog(),
                         "recalled_memory_count": len(recalled_memories),
                         "model": turn.brain.get("model", service.brain.model)})
-        if turn.success:
-            persisted_conversation = list(turn.conversation)
-            if persisted_conversation and persisted_conversation[-1].get("role") == "assistant":
-                persisted_conversation[-1] = {**persisted_conversation[-1], "turnData": build_persisted_turn_data(payload)}
-            payload["conversation"] = persisted_conversation
-            try:
-                payload["session"] = sessions.save(sid, persisted_conversation, turn.output_code or turn_code, filename, detected, confidence, payload["model"])
-            except Exception as exc:  # noqa: BLE001
-                repair = attempt_internal_repair(str(exc), "chat persistence", ["ui/web_app.py"])
-                payload["self_programming"] = repair
-                payload["persistence_error"] = str(exc)
-                self._send(500, payload)
-                return
-        else:
+        # Failed/rejected turns are conversation history too. Persist their
+        # explanation and review evidence, while the assistant service keeps
+        # the original working source when a compound edit does not complete.
+        persisted_conversation = list(turn.conversation)
+        if persisted_conversation and persisted_conversation[-1].get("role") == "assistant":
+            persisted_conversation[-1] = {**persisted_conversation[-1], "turnData": build_persisted_turn_data(payload)}
+        payload["conversation"] = persisted_conversation
+        try:
+            payload["session"] = sessions.save(
+                sid,
+                persisted_conversation,
+                turn.output_code if turn.output_code is not None else turn_code,
+                filename,
+                detected,
+                confidence,
+                payload["model"],
+            )
+        except Exception as exc:  # noqa: BLE001
+            repair = attempt_internal_repair(str(exc), "chat persistence", ["ui/web_app.py"])
+            payload["self_programming"] = repair
+            payload["persistence_error"] = str(exc)
+            self._send(500, payload)
+            return
+        if not turn.success:
             repair = attempt_internal_repair(turn.error or payload.get("error", ""), "failed SPS turn", ["core/assistant_service.py"])
-            if repair: payload["self_programming"] = repair
+            if repair:
+                payload["self_programming"] = repair
         self._send(200 if turn.success else 422, payload)
 
     def _handle_chat_stream(self, data: dict[str, Any]) -> None:
