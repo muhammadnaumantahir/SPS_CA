@@ -110,6 +110,49 @@ def test_m3_decomposes_compound_request_and_m4_passes_dependency_outputs(tmp_pat
     assert seen_contexts[1][1].metadata["dependency_results"][0]["task_id"] == "task_001"
 
 
+
+def test_m5_rejects_invalid_python_syntax_without_running_project_tests(tmp_path: Path, monkeypatch):
+    provider = FakeProvider({
+        "intent_class": "code_modification",
+        "intent": "Update the function",
+        "reasoning": "A small source change was requested.",
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Add a guard to the function.",
+            "intent_class": "code_modification",
+            "capability_id": "CAP-002",
+            "depends_on": [],
+        }],
+    })
+
+    def fake_load_entry_point(template):
+        return lambda context: CapabilityResult.ok(
+            "Generated a proposed source update.",
+            modified_code="def broken(:\n    return None\n",
+        )
+
+    monkeypatch.setattr(assistant_service_module, "load_entry_point", fake_load_entry_point)
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+    )
+
+    turn = service.run_turn(
+        request="Add a guard to this function.",
+        code="def value(x):\n    return x\n",
+        language="python",
+        filename="main.py",
+    )
+
+    assert turn.success is False
+    assert "syntax error" in turn.assistant_message.lower()
+    assert turn.learning_context["m5_review"]["python_ast_syntax"] == "failed"
+    assert turn.learning_context["m5_review"]["external_project_tests_run"] is False
+    assert turn.agent_run["status"] == "completed_with_findings"
+
+
 def test_brain_planning_failure_is_recorded_by_agent_team(tmp_path: Path):
     provider = FakeProvider({
         "intent_class": "bug_diagnosis",
