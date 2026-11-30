@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -58,3 +59,53 @@ def test_reminder_delete_is_idempotent(tmp_path):
     assert store.delete(reminder["id"]) is True
     assert store.delete(reminder["id"]) is False
     assert store.list() == []
+
+def test_explicit_chat_reminder_uses_user_timezone_and_relative_day(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 11, 30, 20, 0, tzinfo=ZoneInfo("Asia/Karachi"))
+
+    reminder = store.create_from_explicit_chat_request(
+        "Remind me tomorrow at 9:30 AM to review the Mia development status.",
+        timezone_name="Asia/Karachi",
+        now=now,
+    )
+
+    assert reminder is not None
+    assert reminder["title"] == "review the Mia development status"
+    assert reminder["timezone"] == "Asia/Karachi"
+    due_local = datetime.fromisoformat(reminder["due_at"]).astimezone(ZoneInfo("Asia/Karachi"))
+    assert due_local == datetime(2026, 12, 1, 9, 30, tzinfo=ZoneInfo("Asia/Karachi"))
+
+
+def test_explicit_chat_reminder_accepts_dated_24_hour_time(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc)
+
+    reminder = store.create_from_explicit_chat_request(
+        "Please remind me on 2026-12-02 at 14:15 to check the project build.",
+        timezone_name="UTC",
+        now=now,
+    )
+
+    assert reminder is not None
+    assert reminder["title"] == "check the project build"
+    assert reminder["due_at"] == "2026-12-02T14:15:00+00:00"
+
+
+def test_explicit_chat_reminder_does_not_guess_ambiguous_or_past_times(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 11, 30, 20, 0, tzinfo=ZoneInfo("Asia/Karachi"))
+
+    assert store.create_from_explicit_chat_request(
+        "Remind me to review the build tomorrow morning.",
+        timezone_name="Asia/Karachi",
+        now=now,
+    ) is None
+
+    with pytest.raises(ReminderError, match="in the past"):
+        store.create_from_explicit_chat_request(
+            "Remind me today at 9:00 AM to review the build.",
+            timezone_name="Asia/Karachi",
+            now=now,
+        )
+
