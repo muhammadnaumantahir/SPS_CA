@@ -96,7 +96,7 @@ def test_user_approved_personal_memory_is_loaded_by_context_agent(tmp_path: Path
 
     turn = service.run_turn(
         request="Please find the bug in the local Ollama model setup for Mia.",
-        code="def connect():\\n    return None\\n",
+        code="def connect():\n    return None\n",
         language="python",
         filename="main.py",
     )
