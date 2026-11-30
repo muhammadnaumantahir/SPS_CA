@@ -133,3 +133,21 @@ def test_recover_marks_unstarted_agents_blocked_after_restart(tmp_path):
     assert statuses["M6"] == "completed"
     assert recovered["status"] == "completed_with_findings"
 
+def test_recover_interrupted_m6_finalization_marks_findings(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("Finalize an interrupted reflection")
+    run_id = run["run_id"]
+    for agent_id in ("M1", "M2", "M3", "M4", "M5"):
+        _finish(team, run_id, agent_id)
+    team.start_agent(run_id, "M6")
+
+    recovered_store = MiaAgentTeam(tmp_path / "agent_runs.json")
+    result = recovered_store.recover_interrupted_runs()
+    recovered = recovered_store.get_run(run_id)
+
+    assert result["recovered_runs"] == 1
+    assert recovered is not None
+    assert recovered["agents"][-1]["status"] == "completed"
+    assert recovered["agents"][-1]["output"].startswith("FINDINGS:")
+    assert recovered["status"] == "completed_with_findings"
+
