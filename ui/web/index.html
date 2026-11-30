@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SPS-CA — Self-Programming Code Assistant</title>
+  <title>Mia — Personal AI Assistant</title>
   <link rel="stylesheet" href="/static/styles.css">
   <style>
     .session-row{display:flex;align-items:stretch;gap:3px}.session-row .session-item{min-width:0}.session-delete{border:0;background:transparent;color:#999b94;border-radius:8px;padding:0 7px;font-size:11px;opacity:.35}.session-row:hover .session-delete,.session-delete:focus{opacity:1;background:#e6e8e2;color:#8b5148}.capability-analysis{margin-bottom:18px}.capability-analysis-head{display:flex;justify-content:space-between;align-items:end;gap:14px;margin-bottom:14px}.capability-analysis-head h2{font-size:15px;margin:0 0 4px}.capability-analysis-head p{font-size:11px;color:var(--muted);margin:0;line-height:1.5}.split-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:16px}.split-stats>div{border:1px solid var(--line);background:#fafaf7;border-radius:10px;padding:9px}.split-stats span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}.split-stats strong{display:block;font-size:18px;margin-top:4px}.analytics-row{display:grid;grid-template-columns:175px 1fr 28px;align-items:center;gap:9px;width:100%;border:0;background:transparent;padding:7px 0;text-align:left;font-size:9px;color:#555b54}.analytics-row:hover{color:var(--accent)}.bar-track{height:7px;background:#eef0eb;border-radius:99px;overflow:hidden}.bar-track i{display:block;height:100%;background:var(--accent);border-radius:99px;min-width:3px}.analytics-row b{text-align:right;font-size:9px}.analysis-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(30,35,30,.035)}.analysis-card h3{font-size:13px;margin:0 0 10px}.analysis-card .empty-state{padding:4px 0}.filename-input{display:none!important}.mobileMenu{display:none}@media(max-width:700px){.split-stats{grid-template-columns:repeat(2,1fr)}.analytics-row{grid-template-columns:125px 1fr 22px}.session-delete{opacity:.8}}
@@ -18,7 +18,7 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <div class="brand"><div class="brand-mark">S</div><div><strong>SPS-CA</strong><span>Self-programming assistant</span></div></div>
+      <div class="brand"><div class="brand-mark">M</div><div><strong>Mia</strong><span>Personal AI · SPS core</span></div></div>
       <button id="newChatBtn" class="new-chat">＋ New chat</button>
       <div class="sidebar-search"><span>⌕</span><input id="sessionSearch" placeholder="Search chats"></div>
       <div class="side-title">Recent</div>
@@ -42,10 +42,10 @@
           <div id="messages" class="messages"></div>
           <div class="chat-meta" id="chatMeta"></div>
           <form id="chatForm" class="composer">
-            <div class="composer-input"><textarea id="request" rows="3" placeholder="Message SPS-CA… paste code here too"></textarea><div class="composer-actions"><button type="button" id="codeToggle" class="ghost-btn">⌘ Code</button><button type="button" id="voiceBtn" class="ghost-btn" title="Speak a message to Mia">🎙 Voice</button><select id="voiceLanguage" class="ghost-btn" aria-label="Voice language"><option value="en-US">English</option><option value="ur-PK">اردو</option></select><label class="voice-toggle"><input type="checkbox" id="speakReplies"> Speak replies</label><span class="auto-chip" id="languageChip">Auto · waiting</span><input id="filename" class="filename-input" value="main.py" aria-label="Filename"><button type="submit" id="sendBtn" class="send-btn">Send ↗</button></div></div>
+            <div class="composer-input"><textarea id="request" rows="3" placeholder="Message Mia… paste code here too"></textarea><div class="composer-actions"><button type="button" id="codeToggle" class="ghost-btn">⌘ Code</button><button type="button" id="voiceBtn" class="ghost-btn" title="Speak a message to Mia">🎙 Voice</button><select id="voiceLanguage" class="ghost-btn" aria-label="Voice language"><option value="en-US">English</option><option value="ur-PK">اردو</option></select><label class="voice-toggle"><input type="checkbox" id="speakReplies"> Speak replies</label><span class="auto-chip" id="languageChip">Auto · waiting</span><input id="filename" class="filename-input" value="main.py" aria-label="Filename"><button type="submit" id="sendBtn" class="send-btn">Send ↗</button></div></div>
             <div id="codePanel" class="code-panel hidden"><div class="code-panel-head"><div><strong>Working code</strong><span>Optional — Brain infers language from the prompt/code</span></div><button type="button" id="clearCode" class="ghost-btn">Clear</button></div><textarea id="code" spellcheck="false" placeholder="Paste code here or paste it directly into your message…"></textarea></div>
           </form>
-          <div class="composer-note">SPS-CA infers language automatically. Saved chats can be reopened, continued, or safely deleted.</div>
+          <div class="composer-note">Mia infers language automatically. Saved chats can be reopened, continued, or safely deleted.</div>
         </div>
       </section>
 
@@ -79,7 +79,7 @@
       </section>
 
       <section id="view-architecture" class="view"><div class="view-head"><div><span class="eyebrow">SYSTEM MAP</span><h1>Architecture</h1><p>Explore the ten canonical SPS layers and where the Brain and capability registry fit.</p></div></div><div class="architecture-grid"><div id="architectureFlow" class="architecture-flow"></div><aside id="architectureAside" class="detail-card"></aside></div></section>
-      <section id="view-capabilities" class="view"><div class="view-head"><div><span class="eyebrow">SKILL REGISTRY</span><h1>Capabilities</h1><p>See what SPS-CA can reuse, what was generated, why a capability exists, and how the population is being used.</p></div><input id="capSearch" class="search-large" placeholder="Search capabilities"></div><section class="analysis-card capability-analysis"><div class="capability-analysis-head"><div><h2>Capability analysis</h2><p>Seed vs generated population, active/inactive state, and most-reused capabilities.</p></div></div><div id="capabilityAnalytics"></div></section><div id="capGrid" class="cap-grid"></div></section>
+      <section id="view-capabilities" class="view"><div class="view-head"><div><span class="eyebrow">SKILL REGISTRY</span><h1>Capabilities</h1><p>See what Mia can reuse, what was generated, why a capability exists, and how the population is being used.</p></div><input id="capSearch" class="search-large" placeholder="Search capabilities"></div><section class="analysis-card capability-analysis"><div class="capability-analysis-head"><div><h2>Capability analysis</h2><p>Seed vs generated population, active/inactive state, and most-reused capabilities.</p></div></div><div id="capabilityAnalytics"></div></section><div id="capGrid" class="cap-grid"></div></section>
       <section id="view-evolution" class="view"><div class="view-head"><div><span class="eyebrow">SELF-GROWTH AUDIT</span><h1>Evolution</h1><p>Follow agreements, disagreements, reasoning decisions, and capability creation from evidence to registry.</p></div></div><div id="evolutionStats" class="stats-row"></div><div id="evolutionTimeline" class="timeline"></div></section>
     </main>
 
