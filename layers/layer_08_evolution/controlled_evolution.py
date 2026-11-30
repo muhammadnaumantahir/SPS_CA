@@ -49,6 +49,14 @@ class ControlledEvolutionEngine(BaseEvolutionEngine):
                 match = re.fullmatch(r"CAP-(\d+)", str(data.get("id", "")))
                 if match:
                     used_numbers.add(int(match.group(1)))
+        try:
+            for capability in CapabilityRegistryManager(str(self.registry_path)).list_all_capabilities():
+                match = re.fullmatch(r"CAP-(\d+)", str(capability.id))
+                if match:
+                    used_numbers.add(int(match.group(1)))
+        except (OSError, ValueError, TypeError):
+            # Promotion still performs a hard duplicate-ID check before writing.
+            pass
         candidate = FIRST_GENERATED_NUMBER
         while candidate in used_numbers:
             candidate += 1
