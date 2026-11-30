@@ -56,3 +56,27 @@ def test_search_ignores_generic_words_and_respects_limit(tmp_path):
 
     assert store.search("and the please") == []
     assert len(store.search("project application Cloudflare Flutter", limit=1)) == 1
+
+def test_only_explicit_remember_language_creates_a_personal_memory(tmp_path):
+    store = PersonalMemoryStore(tmp_path / "personal_memories.json")
+
+    assert store.save_explicit_chat_request("I prefer local Ollama models.") is None
+    assert store.save_explicit_chat_request("Remind me to check the build tomorrow.") is None
+
+    saved = store.save_explicit_chat_request(
+        "Please remember that I prefer free local Ollama models for Mia."
+    )
+
+    assert saved is not None
+    assert saved["category"] == "preference"
+    assert saved["source"] == "explicit_chat_request"
+    assert "ollama" in saved["tags"]
+    assert store.count() == 1
+
+
+def test_explicit_memory_store_rejects_credentials(tmp_path):
+    store = PersonalMemoryStore(tmp_path / "personal_memories.json")
+    with pytest.raises(ValueError, match="does not save passwords"):
+        store.save_explicit_chat_request("Remember that my API key is abc123.")
+    assert store.count() == 0
+
