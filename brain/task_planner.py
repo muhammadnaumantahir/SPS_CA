@@ -164,7 +164,7 @@ class BrainTaskPlanner:
             eligible = set(capability_ids_for_intent(intent))
             if capability_id not in eligible:
                 raise ValueError(f"Capability {capability_id} is not eligible for intent {intent}")
-            if not isinstance(deps, list) or any(not isinstance(dep, str) for dep in deps):
+            if not isinstance(deps, list) or len(deps) > _MAX_TASKS or any(not isinstance(dep, str) for dep in deps):
                 raise ValueError(f"Invalid dependencies for {task_id}")
             seen.add(task_id)
             tasks.append(BrainTask(task_id, instruction, intent, capability_id, list(dict.fromkeys(deps))))
