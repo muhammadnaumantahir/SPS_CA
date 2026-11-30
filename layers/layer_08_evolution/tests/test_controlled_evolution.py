@@ -100,12 +100,16 @@ def _promotion_engine(tmp_path):
         coverage_percent=90.0,
     )
     engine.governance_gate.make_decision = lambda **kwargs: SimpleNamespace(decision=DecisionStatus.AUTO_APPROVED)
-    engine.dna.check_action = lambda *args, **kwargs: SimpleNamespace(
-        allowed=True,
-        checked_rule_ids=["DNA-001"],
-        violated_hard_rules=[],
-        warnings=[],
-    )
+    engine.dna_evidence = {}
+    def fake_dna_check(*args, **kwargs):
+        engine.dna_evidence.update(kwargs)
+        return SimpleNamespace(
+            allowed=True,
+            checked_rule_ids=["DNA-001"],
+            violated_hard_rules=[],
+            warnings=[],
+        )
+    engine.dna.check_action = fake_dna_check
     return engine
 
 
@@ -129,6 +133,8 @@ def test_promote_candidate_registers_in_canonical_capability_registry(tmp_path):
 
     assert result["promoted"] is True
     assert result["registered"] is True
+    assert engine.dna_evidence["sandboxed"] is False
+    assert engine.dna_evidence["controlled_execution"] is True
     assert "disposable_project_copy_with_timeout" in result["validation_boundary"]
     assert "not OS-level" in result["validation_boundary"]
     assert promoted is not None
