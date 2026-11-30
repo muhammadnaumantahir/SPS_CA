@@ -200,7 +200,7 @@ The conversational M2 context agent refreshes the graph and supplies a small ran
 
 ## User-controlled personal memory
 
-Mia has a separate local personal-memory store at `runtime/personal_memories.json`. Users can deliberately save preferences, project facts, goals, workflows, environment details and other facts from the **Saved Memory** view, search the saved entries, and delete them. The service does not automatically promote every chat message into a personal fact. M2 retrieves a bounded set of relevant saved records alongside prior-chat excerpts and supplies them to the Brain as historical context. The API supports `GET /api/memories`, `POST /api/memories` and `DELETE /api/memories/{id}`. Runtime memory files are excluded from Git.
+Mia has a separate local personal-memory store at `runtime/personal_memories.json`. Users can deliberately save preferences, project facts, goals, workflows, environment details and other facts from the **Saved Memory** view, search the saved entries, and delete them. The service does not automatically promote every chat message into a personal fact. A clearly phrased instruction such as “Remember that I prefer local models” or “Save memory: …” can create a record directly from chat; reminders and ordinary statements are not auto-saved, and obvious credentials are rejected. M2 retrieves a bounded set of relevant saved records alongside prior-chat excerpts and supplies them to the Brain as historical context. The API supports `GET /api/memories`, `POST /api/memories` and `DELETE /api/memories/{id}`. Runtime memory files are excluded from Git.
 
 ## Evidence and evaluation
 
