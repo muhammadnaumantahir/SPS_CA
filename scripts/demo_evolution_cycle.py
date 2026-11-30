@@ -30,7 +30,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from layers.layer_05_experience.experience_log import ExperienceLog
 from layers.layer_05_experience.models import Task
 from layers.layer_02_governance.governance import GovernanceGate
-from layers.layer_08_evolution.evolution_engine import EvolutionEngine
+from layers.layer_08_evolution import EvolutionEngine
 
 
 def seed_experience_log() -> ExperienceLog:
