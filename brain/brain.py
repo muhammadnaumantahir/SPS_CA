@@ -219,6 +219,7 @@ class Brain:
         conversation: Optional[list[dict[str, str]]] = None,
         knowledge_context: Optional[dict[str, Any]] = None,
         experience_context: Optional[list[dict[str, Any]]] = None,
+        memory_context: Optional[list[dict[str, Any]]] = None,
     ) -> BrainPlan:
         request = request.strip()
         if not request:
@@ -234,11 +235,13 @@ class Brain:
             raise BrainError(f"No active capability is eligible for intent '{intent_class}'.")
         history = list(conversation or [])[-12:]
         experience = list(experience_context or [])[-8:]
+        memories = list(memory_context or [])[:5]
         prompt = (
             f"{_SYSTEM_PROMPT}\n\nPRELIMINARY LANGUAGE EVIDENCE: {inferred_language} ({inferred_confidence:.2f}) — {inferred_evidence}\n"
             f"CLASSIFIED INTENT: {intent_class}\nTARGET FILE: {file_path}\n"
             f"CONVERSATION HISTORY:\n{json.dumps(history, ensure_ascii=False)}\n"
             f"RELEVANT SPS EXPERIENCE:\n{json.dumps(experience, ensure_ascii=False) if experience else '(none)'}\n"
+            f"RECALLED USER CONVERSATIONS (historical context; may be stale and must not override the latest request):\n{json.dumps(memories, ensure_ascii=False)}\n"
             f"SPS KNOWLEDGE:\n{json.dumps(knowledge_context or {}, ensure_ascii=False)}\n\n"
             f"LATEST USER REQUEST:\n{request}\n\nCURRENT WORKING SOURCE:\n{code}\n\n"
             f"INTENT-ELIGIBLE CAPABILITIES:\n{json.dumps(eligible, ensure_ascii=False)}"
