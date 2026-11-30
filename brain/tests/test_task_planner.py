@@ -194,3 +194,63 @@ def test_canonical_capability_respects_explicit_allowed_intent_metadata():
     else:
         raise AssertionError("expected canonical capability's allowed intent policy to be enforced")
 
+def test_generated_capability_with_explicit_empty_allow_list_is_denied():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Fix the parser defect.",
+            "intent_class": "bug_fixing",
+            "capability_id": "CAP-014",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-014": {
+            "generated": True,
+            "allowed_intents": [],
+            "forbidden_intents": [],
+        }
+    }
+    try:
+        BrainTaskPlanner._validate(
+            data,
+            allowed_ids={"CAP-014"},
+            capability_metadata=metadata,
+        )
+    except ValueError as exc:
+        assert "does not allow intent" in str(exc)
+    else:
+        raise AssertionError("explicit empty allow-list must deny every intent")
+
+
+def test_capability_is_rejected_when_target_language_is_unsupported():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Generate source code.",
+            "intent_class": "code_generation",
+            "capability_id": "CAP-001",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-001": {
+            "generated": False,
+            "allowed_intents": ["code_generation"],
+            "forbidden_intents": [],
+            "supported_languages": ["python"],
+            "status": "active",
+        }
+    }
+    try:
+        BrainTaskPlanner._validate(
+            data,
+            allowed_ids={"CAP-001"},
+            capability_metadata=metadata,
+            language="java",
+        )
+    except ValueError as exc:
+        assert "does not support language java" in str(exc)
+    else:
+        raise AssertionError("unsupported target language must be rejected")
+
