@@ -308,7 +308,7 @@ Contract:
                     },
                     "generation_method": files.metadata.get("generation_method", "brain_candidate"),
                     "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
-                    "governance_decision_id": decision.id if decision is not None else None,
+                    "governance_decision_id": getattr(decision, "id", None) if decision is not None else None,
                 }
 
             metadata = dict(files.metadata)
@@ -339,7 +339,7 @@ Contract:
                 },
                 "generation_method": files.metadata.get("generation_method", "brain_candidate"),
                 "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
-                "governance_decision_id": decision.id if decision is not None else None,
+                "governance_decision_id": getattr(decision, "id", None) if decision is not None else None,
             }
         except Exception:
             shutil.rmtree(module_dir, ignore_errors=True)
