@@ -11,7 +11,7 @@ from typing import Any, Optional
 from capabilities.canonical import CANONICAL_BY_ID, capability_ids_for_intent
 from layers.layer_03_cognitive.llm_interface import LLMInterface, LLMQueryError
 
-_CODE_FENCE_RE = re.compile(r"```(?:[\\w+#.-]+)?\\s*\\n([\\s\\S]*?)```", re.MULTILINE)
+_CODE_FENCE_RE = re.compile(r"```(?:[\w+#.-]+)?\s*\n([\s\S]*?)```", re.MULTILINE)
 
 _MAX_TASKS = 12
 _MAX_TASK_ID_LENGTH = 64
