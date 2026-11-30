@@ -231,6 +231,12 @@ async function createReminder(event){
     $('reminderNotice').textContent='Please choose a valid local date and time.';
     return;
   }
+  const [year,month,day]=date.split('-').map(Number);
+  const [hour,minute]=time.split(':').map(Number);
+  if(localDate.getFullYear()!==year||localDate.getMonth()+1!==month||localDate.getDate()!==day||localDate.getHours()!==hour||localDate.getMinutes()!==minute){
+    $('reminderNotice').textContent='That local time does not exist because of a daylight-saving clock change. Choose another time.';
+    return;
+  }
   if(localDate.getTime()<=Date.now()){
     $('reminderNotice').textContent='Choose a future date and time for this reminder.';
     return;
