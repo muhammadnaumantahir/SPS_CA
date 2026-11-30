@@ -13,6 +13,10 @@ from layers.layer_03_cognitive.llm_interface import LLMInterface, LLMQueryError
 
 _CODE_FENCE_RE = re.compile(r"```(?:[\\w+#.-]+)?\\s*\\n([\\s\\S]*?)```", re.MULTILINE)
 
+_MAX_TASKS = 12
+_MAX_TASK_ID_LENGTH = 64
+_MAX_TASK_INSTRUCTION_LENGTH = 2000
+
 _INTENTS = {
     "code_generation", "code_modification", "analysis", "bug_diagnosis", "bug_fixing",
     "refactoring", "test_generation", "documentation", "validation", "project_operations",
@@ -135,6 +139,8 @@ class BrainTaskPlanner:
         raw_tasks = data.get("tasks")
         if not isinstance(raw_tasks, list) or not raw_tasks:
             raise ValueError("Brain must return at least one task")
+        if len(raw_tasks) > _MAX_TASKS:
+            raise ValueError(f"Brain plan exceeds the {_MAX_TASKS}-task safety limit")
         tasks: list[BrainTask] = []
         seen: set[str] = set()
         for raw in raw_tasks:
