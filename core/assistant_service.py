@@ -325,7 +325,7 @@ class SpsAssistantService:
                     raise BrainError(f"Brain selected unavailable capability: {task.capability_id}")
                 dependency_text = ""
                 if dependencies:
-                    dependency_text = "\\n\\nCOMPLETED DEPENDENCY RESULTS (use as evidence; do not invent findings):\\n" + json.dumps(dependencies, ensure_ascii=False, default=str)
+                    dependency_text = "\n\nCOMPLETED DEPENDENCY RESULTS (use as evidence; do not invent findings):\n" + json.dumps(dependencies, ensure_ascii=False, default=str)
                 task_request = task.instruction + dependency_text
                 capability_params: dict[str, Any] = {
                     "llm_provider": self.brain.llm.provider,
