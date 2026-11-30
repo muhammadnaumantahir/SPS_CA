@@ -9,7 +9,7 @@ import json
 import re
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -135,7 +135,7 @@ class ReminderStore:
 
         when = match.group("when")
         if when and when.lower() == "tomorrow":
-            reminder_day = current.date().fromordinal(current.date().toordinal() + 1)
+            reminder_day = current.date() + timedelta(days=1)
         elif when and when.lower() == "today":
             reminder_day = current.date()
         elif when:
