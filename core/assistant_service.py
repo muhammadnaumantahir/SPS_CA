@@ -114,7 +114,11 @@ class SpsAssistantService:
                 "description": cap.description,
                 "version": cap.version,
                 "generated": bool(cap.generated),
+                "status": cap.status,
                 "tags": list(getattr(cap, "tags", []) or []),
+                "allowed_intents": list(getattr(cap, "allowed_intents", []) or []),
+                "forbidden_intents": list(getattr(cap, "forbidden_intents", []) or []),
+                "supported_languages": list(getattr(cap, "supported_languages", []) or []),
             }
             for cap in self.registry.list_all_capabilities()
             if cap.status == "active"
