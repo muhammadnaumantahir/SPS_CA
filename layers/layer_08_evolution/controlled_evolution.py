@@ -111,13 +111,24 @@ Contract:
             for node in tree.body
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
         }
-        if "SUPPORTED_LANGUAGES" not in assignments or "TRIGGER_PATTERN" not in assignments:
+        if not {"SUPPORTED_LANGUAGES", "TRIGGER_PATTERN"}.issubset(assignments):
             raise ValueError("candidate missing required capability constants")
-        blocked = {"subprocess", "socket", "requests", "urllib", "eval", "exec", "os.system"}
-        source_lower = source.lower()
-        if any(token in source_lower for token in blocked):
-            raise ValueError("candidate contains a blocked execution/network primitive")
-
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import) and any(alias.name.split(".", 1)[0] in blocked_modules for alias in node.names):
+                raise ValueError("candidate imports a blocked module")
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".", 1)[0] in blocked_modules:
+                raise ValueError("candidate imports a blocked module")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in blocked_calls:
+                raise ValueError("candidate calls a blocked primitive")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in blocked_calls:
+                raise ValueError("candidate calls a blocked primitive")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in {"write_text", "write_bytes", "touch", "mkdir"}:
+                raise ValueError("candidate performs a blocked file write")
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in {"os", "shutil"}:
+                if node.attr in blocked_calls:
+                    raise ValueError("candidate uses a blocked system primitive")
     @staticmethod
     def _validate_candidate_tests(source: str) -> None:
         if not str(source or "").strip():
