@@ -90,6 +90,7 @@ def _promotion_engine(tmp_path):
         seeds_dir=str(tmp_path / "seeds"),
         generated_dir=str(tmp_path / "generated"),
         registry_path=str(tmp_path / "capabilities_registry.json"),
+        evaluation_dir=str(tmp_path / "evaluation"),
         llm=FakeLLM(),
     )
     engine.test_capability = lambda *args, **kwargs: TestRunResult(
