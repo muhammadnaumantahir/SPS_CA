@@ -235,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/evaluation/latest": self._send(200, latest_evaluation()); return
         if path == "/api/evaluation/runs": self._send(200, {"runs": evaluation_runs()}); return
         if path == "/api/sessions": self._send(200, {"sessions": sessions.list()}); return
-        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20)}); return
+        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20), "startup_recovery": agent_recovery}); return
         if path == "/api/knowledge":
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             self._send(200, code_graph.refresh_and_search(query, limit=20)); return
