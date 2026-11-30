@@ -401,7 +401,7 @@ class SpsAssistantService:
             changed = current != original
             success = bool(results) and all(item["status"] == "completed" for item in results)
             selected = next((item["id"] for item in reversed(results) if item["status"] == "completed"), "")
-            self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} capability step(s), {sum(item['status'] == 'completed' for item in results)} completed and {sum(item['status'] == 'failed' for item in results)} failed.")
+            self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} task(s), {sum(item['status'] == 'completed' for item in results)} completed, {sum(item['status'] == 'failed' for item in results)} failed and {sum(item['status'] == 'blocked' for item in results)} blocked.")
             self.agent_team.start_agent(agent_run_id, "M5")
             active_agent = "M5"
             review_summary = "PASS: All reported capability outcomes are successful." if success else "FINDINGS: Review found a failed or blocked task; the response must remain explicitly unsuccessful."
