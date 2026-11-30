@@ -218,3 +218,20 @@ def test_promote_candidate_rejects_empty_or_conflicting_intent_policy_before_wri
         engine.promote_candidate(plan, files, project_root=str(tmp_path))
     assert (tmp_path / "generated" / "cap_011").exists() is False
 
+def test_promote_candidate_rejects_source_language_metadata_mismatch(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Java-labelled Python Handler",
+        description="The module only supports Python.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["java"],
+        trigger_pattern="example_gap",
+    )
+    files = _candidate(plan)
+
+    with pytest.raises(ValueError, match="SUPPORTED_LANGUAGES must match"):
+        engine.promote_candidate(plan, files, project_root=str(tmp_path))
+
+    assert (tmp_path / "generated" / "cap_011").exists() is False
+
