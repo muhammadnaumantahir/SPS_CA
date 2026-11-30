@@ -191,3 +191,17 @@ def test_chat_sends_local_timezone_for_explicit_reminder_creation():
     assert "timezone:reminderTimezone()" in js_source
     assert "create_from_explicit_chat_request" in Path("automation/reminder_store.py").read_text(encoding="utf-8")
 
+def test_reminder_notifications_are_acknowledged_and_failed_claims_released():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    store = Path("automation/reminder_store.py").read_text(encoding="utf-8")
+
+    assert 'path.endswith("/notified")' in source
+    assert 'reminders.acknowledge_notification(reminder_id)' in source
+    assert 'path.endswith("/release")' in source
+    assert 'reminders.release_notification_claim(reminder_id)' in source
+    assert "reminderUrl+'/notified'" in js
+    assert "reminderUrl+'/release'" in js
+    assert "def acknowledge_notification(" in store
+    assert "def release_notification_claim(" in store
+
