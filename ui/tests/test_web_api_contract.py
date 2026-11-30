@@ -128,3 +128,15 @@ def test_personal_memory_api_and_user_controls_are_exposed():
     assert "async function deleteMemory(id)" in js
     assert "async function loadMemories(query='')" in js
 
+def test_failed_chat_turns_are_persisted_with_their_assistant_explanation():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    start = source.index('payload = turn.as_dict()')
+    end = source.index('self._send(200 if turn.success else 422, payload)', start)
+    persistence_path = source[start:end]
+
+    assert 'persisted_conversation = list(turn.conversation)' in persistence_path
+    assert 'payload["conversation"] = persisted_conversation' in persistence_path
+    assert 'sessions.save(' in persistence_path
+    assert 'if not turn.success:' in persistence_path
+    assert 'turn.error or payload.get("error", "")' in persistence_path
+
