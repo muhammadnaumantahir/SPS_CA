@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Optional
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from brain import Brain, BrainError
 from brain.task_planner import BrainTaskPlanner
@@ -86,6 +88,7 @@ class SpsAssistantService:
         agent_team: Optional[MiaAgentTeam] = None,
         code_graph: Optional[CodeKnowledgeGraph] = None,
         personal_memory_store: Optional[Any] = None,
+        reminder_store: Optional[Any] = None,
     ) -> None:
         self.registry = CapabilityRegistryManager(registry_path)
         self.experience = ExperienceLog.load_from_json(experience_path)
@@ -102,6 +105,7 @@ class SpsAssistantService:
         self.agent_team = agent_team or MiaAgentTeam(Path(experience_path).parent / "agent_runs.json")
         self.code_graph = code_graph
         self.personal_memory_store = personal_memory_store
+        self.reminder_store = reminder_store
         self.dna = SoftwareDNA()
         self.trace_store = EvolutionTraceStore()
         self.optimization_cycles = OptimizationCycleService(experience=self.experience)
@@ -153,6 +157,7 @@ class SpsAssistantService:
         filename: str,
         conversation: Optional[list[dict[str, Any]]] = None,
         memory_context: Optional[list[dict[str, Any]]] = None,
+        local_timezone: str = "UTC",
     ) -> AssistantTurn:
         start = perf_counter()
         original = code
@@ -264,6 +269,27 @@ class SpsAssistantService:
                 }
             if memory_save_error:
                 learning_context["explicit_memory_save_error"] = memory_save_error
+
+            explicitly_created_reminder: Optional[dict[str, Any]] = None
+            reminder_save_error: Optional[str] = None
+            if self.reminder_store is not None:
+                try:
+                    explicitly_created_reminder = self.reminder_store.create_from_explicit_chat_request(
+                        request,
+                        timezone_name=local_timezone,
+                    )
+                except ValueError as reminder_error:
+                    reminder_save_error = str(reminder_error)
+            if explicitly_created_reminder is not None:
+                learning_context["explicit_reminder_created"] = {
+                    "id": explicitly_created_reminder["id"],
+                    "title": explicitly_created_reminder["title"],
+                    "due_at": explicitly_created_reminder["due_at"],
+                    "timezone": explicitly_created_reminder["timezone"],
+                }
+            if reminder_save_error:
+                learning_context["explicit_reminder_error"] = reminder_save_error
+
             learning_context["personal_memory_matches"] = len(personal_memory_context)
             combined_memory_context = [*(memory_context or []), *personal_memory_context]
             trace(
@@ -288,7 +314,7 @@ class SpsAssistantService:
                 "facts": knowledge.facts,
             }
 
-            if explicitly_saved_memory is not None or memory_save_error is not None or self.brain.is_general_conversation_request(request, code, filename):
+            if explicitly_saved_memory is not None or memory_save_error is not None or explicitly_created_reminder is not None or reminder_save_error is not None or self.brain.is_general_conversation_request(request, code, filename):
                 if explicitly_saved_memory is not None:
                     category = str(explicitly_saved_memory.get("category", "fact"))
                     content = str(explicitly_saved_memory.get("content", ""))
@@ -299,6 +325,17 @@ class SpsAssistantService:
                     )
                 elif memory_save_error is not None:
                     response_text = "I did not save that as a personal memory. " + memory_save_error
+                elif explicitly_created_reminder is not None:
+                    due_local = datetime.fromisoformat(explicitly_created_reminder["due_at"]).astimezone(
+                        ZoneInfo(explicitly_created_reminder["timezone"])
+                    )
+                    due_label = due_local.strftime("%b %d, %Y at %I:%M %p")
+                    response_text = (
+                        f"I've scheduled your reminder: {explicitly_created_reminder['title']} — "
+                        f"{due_label} ({explicitly_created_reminder['timezone']})."
+                    )
+                elif reminder_save_error is not None:
+                    response_text = "I couldn't schedule that reminder. " + reminder_save_error
                 else:
                     response_text = self.brain.respond(
                         request=request,
