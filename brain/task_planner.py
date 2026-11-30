@@ -24,7 +24,7 @@ _INTENTS = {
 
 _PLANNER_PROMPT = """You are the planning/orchestration Brain of SPS-CA.
 The Brain is the AI orchestrator. It must decompose a compound user request into the smallest useful ordered tasks,
-assign exactly one canonical capability to each task, and express dependencies between tasks.
+assign exactly one eligible registered capability to each task, and express dependencies between tasks.
 
 Return JSON only:
 {
@@ -239,7 +239,7 @@ class BrainTaskPlanner:
                 for item in capability_catalog
                 if isinstance(item, dict) and item.get("id")
             }
-            tasks = self._validate(data, allowed_ids=allowed, capability_metadata=metadata)
+            tasks = self._validate(data, allowed_ids=allowed, capability_metadata=metadata, language=language)
         except (LLMQueryError, ValueError, TypeError) as exc:
             raise RuntimeError(f"Brain task planning failed: {exc}") from exc
         return BrainTaskPlan(
