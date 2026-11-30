@@ -25,11 +25,11 @@ _IGNORED_DIRS = {
 _MAX_SOURCE_BYTES = 2_000_000
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 _GENERIC_SYMBOL_RE = re.compile(
-    r"(?m)^\\s*(?:(?:export|default|public|private|protected|static|async|abstract|final)\\s+)*"
-    r"(?:function|class|interface|type|enum|const|let|var|def|func)\\s+([A-Za-z_$][A-Za-z0-9_$]*)"
+    r"(?m)^\s*(?:(?:export|default|public|private|protected|static|async|abstract|final)\s+)*"
+    r"(?:function|class|interface|type|enum|const|let|var|def|func)\s+([A-Za-z_$][A-Za-z0-9_$]*)"
 )
 _GENERIC_IMPORT_RE = re.compile(
-    r"""(?:from\\s+["']([^"']+)["']|import\\s+["']([^"']+)["']|require\\(\\s*["']([^"']+)["']\\s*\\))"""
+    r"""(?:from\s+["']([^"']+)["']|import\s+["']([^"']+)["']|require\(\s*["']([^"']+)["']\s*\))"""
 )
 
 
@@ -113,7 +113,7 @@ class CodeKnowledgeGraph:
     def _save(self, data: dict[str, Any]) -> None:
         self.store_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.store_path.with_suffix(self.store_path.suffix + ".tmp")
-        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         temporary.replace(self.store_path)
 
     @staticmethod
