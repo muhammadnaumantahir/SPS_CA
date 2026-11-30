@@ -168,7 +168,16 @@ class BrainTaskPlanner:
                 raise ValueError(f"Brain selected unavailable capability: {capability_id or '<empty>'}")
             eligible = set(capability_ids_for_intent(intent))
             if capability_id not in eligible:
-                raise ValueError(f"Capability {capability_id} is not eligible for intent {intent}")
+                metadata = (capability_metadata or {}).get(capability_id, {})
+                allowed_intents = set(str(value) for value in metadata.get("allowed_intents", []) or [])
+                forbidden_intents = set(str(value) for value in metadata.get("forbidden_intents", []) or [])
+                generated_is_allowed = (
+                    bool(metadata.get("generated"))
+                    and intent in allowed_intents
+                    and intent not in forbidden_intents
+                )
+                if not generated_is_allowed:
+                    raise ValueError(f"Capability {capability_id} is not eligible for intent {intent}")
             if not isinstance(deps, list) or len(deps) > _MAX_TASKS or any(not isinstance(dep, str) for dep in deps):
                 raise ValueError(f"Invalid dependencies for {task_id}")
             seen.add(task_id)
