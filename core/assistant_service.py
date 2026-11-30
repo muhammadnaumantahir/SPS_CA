@@ -14,6 +14,7 @@ from pathlib import Path
 
 from brain import Brain, BrainError
 from brain.agent_team import AgentTeamError, MiaAgentTeam
+from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from capabilities.base import CapabilityContext
 from capabilities.seed_registry import load_entry_point
 from experience.evolution_trace import EvolutionTraceStore
@@ -80,6 +81,7 @@ class SpsAssistantService:
         model: str = "",
         timeout_seconds: float = 120.0,
         agent_team: Optional[MiaAgentTeam] = None,
+        code_graph: Optional[CodeKnowledgeGraph] = None,
     ) -> None:
         self.registry = CapabilityRegistryManager(registry_path)
         self.experience = ExperienceLog.load_from_json(experience_path)
@@ -93,6 +95,7 @@ class SpsAssistantService:
         self.brain = Brain(provider=provider, model=model, timeout_seconds=timeout_seconds)
         self.timeout_seconds = timeout_seconds
         self.agent_team = agent_team or MiaAgentTeam(Path(experience_path).parent / "agent_runs.json")
+        self.code_graph = code_graph
         self.dna = SoftwareDNA()
         self.trace_store = EvolutionTraceStore()
         self.optimization_cycles = OptimizationCycleService(experience=self.experience)
@@ -192,10 +195,25 @@ class SpsAssistantService:
             active_agent = "M2"
 
             catalog = self.capability_catalog()
-            knowledge = self.knowledge.build_snapshot(language=language, file_path=filename, capabilities=catalog, facts={"conversation_turns": len(history), "working_source_chars": len(code)})
+            code_graph_context: dict[str, Any] = {"summary": {}, "matches": []}
+            if self.code_graph is not None:
+                try:
+                    code_graph_context = self.code_graph.refresh_and_search(request, current_file=filename, limit=8)
+                except (OSError, ValueError, RuntimeError) as graph_error:
+                    code_graph_context = {"summary": {"error": str(graph_error)}, "matches": []}
+            knowledge = self.knowledge.build_snapshot(
+                language=language,
+                file_path=filename,
+                capabilities=catalog,
+                facts={
+                    "conversation_turns": len(history),
+                    "working_source_chars": len(code),
+                    "code_knowledge_graph": code_graph_context,
+                },
+            )
             if not self.knowledge.validate(knowledge):
                 raise BrainError("Knowledge Layer rejected the current knowledge snapshot.")
-            trace("Layer 4 · Knowledge", "Build validated context", "Brain should reason over current source and active capabilities.", "KnowledgeCore snapshot + validation.", symbols=list(knowledge.symbols), capabilities=list(knowledge.capabilities))
+            trace("Layer 4 · Knowledge", "Build validated context and project graph", "Brain should reason over the current source, repository symbols and their relationships.", "KnowledgeCore snapshot plus incremental, local source indexing without executing indexed files.", symbols=list(knowledge.symbols), capabilities=list(knowledge.capabilities), code_graph_summary=code_graph_context.get("summary", {}), code_graph_matches=len(code_graph_context.get("matches", [])))
 
             recent_tasks = self.experience.tasks[-8:]
             current_task = Task(id="current-turn", user_request=request, target_project="chat", target_language=language, status="partial")
@@ -214,12 +232,13 @@ class SpsAssistantService:
                 "recent_failed_capabilities": recent_failure_capabilities,
                 "experience_count": len(self.experience.tasks),
                 "long_term_learning": long_term_context,
+                "code_knowledge_graph": code_graph_context,
             }
             recent_experience = [task.to_dict() for task in recent_tasks]
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
             trace("Cross-session memory", "Retrieve relevant prior conversation excerpts", "Earlier user decisions can inform a new chat without merging old messages into the active transcript.", "Local lexical matching over saved sessions; only bounded excerpts are sent to Brain.", recalled_count=len(memory_context or []))
-            self.agent_team.complete_agent(agent_run_id, "M2", f"Prepared validated knowledge, {len(history)} active-history messages, {len(memory_context or [])} recalled excerpts and {len(recent_tasks)} recent experience records.")
+            self.agent_team.complete_agent(agent_run_id, "M2", f"Prepared validated knowledge, {len(history)} active-history messages, {len(memory_context or [])} recalled excerpts, {len(recent_tasks)} recent experience records and {len(code_graph_context.get('matches', []))} code-graph matches.")
             self.agent_team.start_agent(agent_run_id, "M3")
             active_agent = "M3"
 
