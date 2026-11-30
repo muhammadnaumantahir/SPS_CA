@@ -262,6 +262,111 @@ class SpsAssistantService:
                 "capabilities": list(knowledge.capabilities),
                 "facts": knowledge.facts,
             }
+
+            if self.brain.is_general_conversation_request(request, code, filename):
+                response_text = self.brain.respond(
+                    request=request,
+                    conversation=history,
+                    knowledge_context=knowledge_context,
+                    experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
+                    memory_context=combined_memory_context,
+                )
+                if not response_text.strip():
+                    raise BrainError("Mia produced an empty conversational response.")
+                self.agent_team.complete_agent(
+                    agent_run_id,
+                    "M3",
+                    "Brain prepared a direct conversational response; no code capability was required.",
+                )
+                self.agent_team.start_agent(agent_run_id, "M4")
+                active_agent = "M4"
+                self.agent_team.complete_agent(
+                    agent_run_id,
+                    "M4",
+                    "Delivered the Brain's conversational response without executing or modifying source code.",
+                )
+                self.agent_team.start_agent(agent_run_id, "M5")
+                active_agent = "M5"
+                learning_context["conversation_mode"] = "general_assistant"
+                learning_context["m5_review"] = {
+                    "status": "non_empty_response_reviewed",
+                    "python_ast_syntax": "not_applicable",
+                    "python_syntax_error": None,
+                    "external_project_tests_run": False,
+                }
+                self.agent_team.complete_agent(
+                    agent_run_id,
+                    "M5",
+                    "PASS: Mia returned a non-empty conversational answer; no code or external action was executed.",
+                )
+                updated_conversation = [
+                    *history,
+                    {"role": "user", "content": request},
+                    {"role": "assistant", "content": response_text},
+                ]
+                self._record_experience(
+                    request=request,
+                    language=language,
+                    selected_capability="",
+                    success=True,
+                    outcome=response_text,
+                    elapsed=perf_counter() - start,
+                )
+                self.agent_team.start_agent(agent_run_id, "M6")
+                agent_run = finish_agent_run(
+                    "Recorded the conversational interaction in Layer 5 Experience; no source capability was executed."
+                )
+                trace(
+                    "Layer 3 · Cognitive",
+                    "Respond to a general assistant message",
+                    "Ordinary conversation should not be forced through a code-generation capability.",
+                    "The replaceable Brain generated a direct response using bounded conversation, knowledge, experience and memory context.",
+                    mode="general_conversation",
+                )
+                trace(
+                    "M1–M6 Agent Team",
+                    "Complete conversational agent lifecycle",
+                    "The same auditable specialist lifecycle applies to ordinary conversation.",
+                    "M1 scoped, M2 assembled context, M3 responded, M4 delivered, M5 reviewed non-empty output and M6 recorded the interaction.",
+                    agent_run_id=agent_run_id,
+                    status=agent_run["status"],
+                )
+                trace(
+                    "Layer 9 · Verification & Validation",
+                    "Review conversational response",
+                    "No source was changed, so code syntax and project tests are not applicable.",
+                    "M5 confirmed a non-empty response and records that external project tests were not run.",
+                    review=learning_context["m5_review"],
+                )
+                trace_payload = {
+                    "status": "completed",
+                    "scenario": {"request": request, "language": language, "filename": filename},
+                    "brain": {
+                        "provider": self.brain.provider_name,
+                        "model": self.brain.model,
+                        "intent": "general_conversation",
+                        "reasoning": "Direct conversational response; no code capability was selected.",
+                    },
+                    "events": trace_events,
+                }
+                return AssistantTurn(
+                    intent="general_conversation",
+                    reasoning="Mia answered directly through the conversational Brain path; no code capability was needed.",
+                    assistant_message=response_text,
+                    steps=[],
+                    capability_results=[],
+                    output_code=original,
+                    original_code=original,
+                    layers=self._completed_layers(base, [], False),
+                    brain={"provider": self.brain.provider_name, "model": self.brain.model},
+                    conversation=updated_conversation,
+                    learning_context=learning_context,
+                    trace=trace_payload,
+                    agent_run=agent_run,
+                    success=True,
+                    elapsed_ms=(perf_counter() - start) * 1000.0,
+                )
+
             task_plan = self.task_planner.plan(
                 request=request,
                 code=code,
