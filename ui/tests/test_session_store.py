@@ -36,3 +36,28 @@ def test_delete_nonexistent_chat_is_safe(tmp_path):
 
     assert store.delete("does-not-exist") is False
     assert store.get(existing["id"]) is not None
+
+def test_search_memory_finds_relevant_older_conversation_and_excludes_current(tmp_path):
+    store = SessionStore(tmp_path / "sessions.json")
+    old = store.create("Mia voice and memory")
+    store.save(old["id"], [
+        {"role": "user", "content": "Please remember that Mia should use Ollama locally and support voice conversations."},
+        {"role": "assistant", "content": "Mia will prioritize local Ollama inference and voice interaction."},
+    ], "", "main.py", "unknown", 0.0, "qwen")
+    current = store.create("Current coding task")
+    store.save(current["id"], [{"role": "user", "content": "Fix this bug"}], "", "main.py", "python", 0.9, "qwen")
+
+    results = store.search_memory("Mia Ollama voice", exclude_session_id=current["id"])
+
+    assert results
+    assert results[0]["session_id"] == old["id"]
+    assert "Ollama" in results[0]["content"] or "Ollama" in results[0]["title"]
+
+
+def test_search_memory_returns_empty_for_generic_or_unmatched_query(tmp_path):
+    store = SessionStore(tmp_path / "sessions.json")
+    old = store.create("Old chat")
+    store.save(old["id"], [{"role": "user", "content": "Discussed local inference"}], "", "main.py", "unknown", 0.0, "qwen")
+
+    assert store.search_memory("and the please") == []
+    assert store.search_memory("unrelated spacecraft topic") == []
