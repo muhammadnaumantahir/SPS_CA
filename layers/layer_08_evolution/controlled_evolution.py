@@ -220,6 +220,7 @@ Contract:
                         "coverage_percent": result.coverage_percent,
                     },
                     "generation_method": files.metadata.get("generation_method", "brain_candidate"),
+                    "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
                 }
 
             metadata = dict(files.metadata)
@@ -249,6 +250,7 @@ Contract:
                     "coverage_percent": result.coverage_percent,
                 },
                 "generation_method": files.metadata.get("generation_method", "brain_candidate"),
+                "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
             }
         except Exception:
             shutil.rmtree(module_dir, ignore_errors=True)
