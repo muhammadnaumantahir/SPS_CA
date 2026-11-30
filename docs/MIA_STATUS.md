@@ -23,6 +23,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
+| Local reminders | Timezone-aware reminder store, explicit chat scheduling, complete/delete controls and one-time browser notifications while dashboard is open | Reminder storage/parser and API/UI contract tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
 | Agent dashboard | Recent M1–M6 run history and role/task statuses; interrupted runs are recovered at server startup | Browser/API check pending |
 | Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
@@ -53,7 +54,7 @@ These areas must remain open until their implementation and evidence are availab
 6. Safe computer control with an explicit allowlist, preview/approval gates, audit trail and rollback.
 7. Advanced visual/3D assistant interface.
 8. Runtime packaging, installation/startup checks and end-to-end browser verification.
-9. Broader general-assistant skills (calendar/task tools, web research, document handling and external integrations) with explicit permission boundaries; the current conversation path answers messages but does not claim to perform those actions.
+9. Broader general-assistant skills (calendar integrations, web research, document handling and external services) with explicit permission boundaries. Current reminders are local and browser-delivered only while the dashboard is open; no arbitrary task execution or background notification daemon exists.
 
 ## Safety and data boundaries
 
