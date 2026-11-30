@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from brain import Brain
+from brain.agent_team import MiaAgentTeam
 from core.assistant_service import SpsAssistantService
 from core.self_programming_service import SelfProgrammingService
 from layers.architecture import architecture_manifest
@@ -33,6 +34,7 @@ EVALUATION_RESULTS_DIR = ROOT / "evaluation" / "results" / "scenario_runs"
 EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 
 sessions = SessionStore(SESSIONS_PATH)
+agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 evolution = EvolutionEvidenceStore(EVOLUTION_PATH, REGISTRY_PATH)
 trace_store = EvolutionTraceStore(ROOT / "experience" / "traces" / "evolution_history.json", ROOT / "experience" / "traces" / "stage_state.json")
 self_programming = SelfProgrammingService(ROOT)
@@ -40,7 +42,7 @@ long_term = LongTermLearningStore(ROOT / "experience" / "logs" / "long_term_lear
 
 
 def service_for(model: str = "") -> SpsAssistantService:
-    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model)
+    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team)
 
 
 def capability_directory() -> list[dict[str, Any]]:
@@ -228,6 +230,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/evaluation/latest": self._send(200, latest_evaluation()); return
         if path == "/api/evaluation/runs": self._send(200, {"runs": evaluation_runs()}); return
         if path == "/api/sessions": self._send(200, {"sessions": sessions.list()}); return
+        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20)}); return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
