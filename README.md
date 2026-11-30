@@ -1,6 +1,6 @@
 # SPS-CA
 
-SPS-CA (Self-Programming System – Coding Assistant) is a coding system prototype built around a canonical ten-layer SPS architecture and a separate, replaceable Brain boundary.
+SPS-CA (Self-Programming System) is the canonical ten-layer architecture and runtime foundation for **Mia**, a local-first personal AI assistant. The current implementation combines a replaceable Brain, conversational coding capabilities, persistent experience, controlled self-programming, agent-role orchestration and user-managed memory. Broader independent autonomy, fully offline speech and computer control remain under development.
 
 ## What makes SPS-CA different
 
