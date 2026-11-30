@@ -25,9 +25,10 @@ def test_conversational_turn_uses_brain_and_persists_experience(tmp_path: Path):
     registry = Path("capabilities/registry.json")
     experience = tmp_path / "experience.json"
     provider = FakeProvider({
+        "intent_class": "bug_diagnosis",
         "intent": "inspect code for a bug",
         "reasoning": "The task asks for bug diagnosis.",
-        "steps": [{"capability_id": "CAP-004", "reason": "bug diagnosis requested"}],
+        "tasks": [{"id": "task_001", "instruction": "Diagnose the arithmetic bug.", "intent_class": "bug_diagnosis", "capability_id": "CAP-004", "depends_on": []}],
     })
     service = SpsAssistantService(registry_path=str(registry), experience_path=str(experience), provider=provider, model="test-model")
     turn = service.run_turn(request="Please find the bug.", code="def add(a,b):\n    return a-b\n", language="python", filename="main.py")
@@ -45,9 +46,10 @@ def test_conversational_turn_uses_brain_and_persists_experience(tmp_path: Path):
 
 def test_brain_planning_failure_is_recorded_by_agent_team(tmp_path: Path):
     provider = FakeProvider({
+        "intent_class": "bug_diagnosis",
         "intent": "unsupported plan",
         "reasoning": "The provider chose a missing capability.",
-        "steps": [{"capability_id": "CAP-999", "reason": "not registered"}],
+        "tasks": [{"id": "task_001", "instruction": "Inspect the bug.", "intent_class": "bug_diagnosis", "capability_id": "CAP-999", "depends_on": []}],
     })
     service = SpsAssistantService(
         registry_path="capabilities/registry.json",
@@ -82,9 +84,10 @@ def test_user_approved_personal_memory_is_loaded_by_context_agent(tmp_path: Path
         tags=["local", "ollama", "mia"],
     )
     provider = FakeProvider({
+        "intent_class": "bug_diagnosis",
         "intent": "inspect the bug in the local model setup",
         "reasoning": "The request asks for bug diagnosis.",
-        "steps": [{"capability_id": "CAP-004", "reason": "bug diagnosis requested"}],
+        "tasks": [{"id": "task_001", "instruction": "Diagnose the local model setup.", "intent_class": "bug_diagnosis", "capability_id": "CAP-004", "depends_on": []}],
     })
     service = SpsAssistantService(
         registry_path="capabilities/registry.json",
@@ -107,7 +110,7 @@ def test_user_approved_personal_memory_is_loaded_by_context_agent(tmp_path: Path
 
 
 def test_follow_up_turn_includes_previous_conversation(tmp_path: Path):
-    provider = FakeProvider({"intent":"inspect current code","reasoning":"Follow-up request uses the current working context.","steps":[]})
+    provider = FakeProvider({"intent_class":"code_modification","intent":"Update the function","reasoning":"The follow-up asks for a source change.","tasks":[{"id":"task_001","instruction":"Add a guard for negative values.","intent_class":"code_modification","capability_id":"CAP-002","depends_on":[]}]})
     service = SpsAssistantService(registry_path="capabilities/registry.json", experience_path=str(tmp_path / "experience.json"), provider=provider, model="test-model")
     conversation = [{"role":"user","content":"Add validation."},{"role":"assistant","content":"Done."}]
     turn = service.run_turn(request="Also handle negative values.", code="def f(x):\n    return x\n", language="python", filename="main.py", conversation=conversation)
