@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import pytest
 from pathlib import Path
 
 from layers.layer_05_experience.experience_log import ExperienceLog
@@ -159,6 +160,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
 
 def test_generated_capability_tests_reject_module_outside_project_root(tmp_path: Path):
     project = tmp_path / "project"
+    project.mkdir()
     external_generated = tmp_path / "external" / "cap_011"
     external_generated.mkdir(parents=True)
     (external_generated / "tests.py").write_text("def test_candidate():\n    assert True\n", encoding="utf-8")
