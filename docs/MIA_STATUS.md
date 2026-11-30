@@ -72,6 +72,7 @@ Run these focused checks first:
 
 ```bash
 pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py
+pytest -q automation/tests/test_reminder_store.py
 pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
 pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
 ```
@@ -88,6 +89,6 @@ Start the web app with:
 python -m ui.web_app
 ```
 
-Open the local Mia dashboard and manually verify Chat, Voice, Agents, Code Knowledge, Saved Memory, Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents, Code Knowledge, Saved Memory, Reminders (including a browser notification), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
 
 **Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
