@@ -12,6 +12,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 |---|---|---|
 | Ten-layer SPS architecture | Existing canonical architecture and layer manifest retained | Existing repository tests; this work did not execute the full suite |
 | Replaceable Brain / Ollama | Provider-neutral Brain and local Ollama default retained | Runtime model availability not checked in this session |
+| General assistant conversation | Non-code messages use a dedicated Brain response path with conversation, knowledge, experience and memory context; still recorded by M1–M6 | General conversation routing tests added; runtime model availability pending |
 | Persistent chat sessions | JSON-backed session store | Runtime verification pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
@@ -51,6 +52,7 @@ These areas must remain open until their implementation and evidence are availab
 6. Safe computer control with an explicit allowlist, preview/approval gates, audit trail and rollback.
 7. Advanced visual/3D assistant interface.
 8. Runtime packaging, installation/startup checks and end-to-end browser verification.
+9. Broader general-assistant skills (calendar/task tools, web research, document handling and external integrations) with explicit permission boundaries; the current conversation path answers messages but does not claim to perform those actions.
 
 ## Safety and data boundaries
 
