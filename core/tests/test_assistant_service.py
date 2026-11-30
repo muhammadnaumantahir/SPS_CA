@@ -241,6 +241,8 @@ def test_m3_decomposes_compound_request_and_m4_passes_dependency_outputs(tmp_pat
     assert "Found that add subtracts instead of adding" in seen_contexts[1][1].metadata["request"]
     assert seen_contexts[1][1].metadata["dependency_results"][0]["task_id"] == "task_001"
     assert seen_contexts[1][1].metadata["dependency_results"][0]["findings"][0]["issue"] == "wrong arithmetic operator"
+    assert [item["status"] for item in turn.agent_run["tasks"]] == ["completed", "completed"]
+    assert turn.agent_run["tasks"][0]["findings"][0]["issue"] == "wrong arithmetic operator"
 
 
 
