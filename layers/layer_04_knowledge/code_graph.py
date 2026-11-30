@@ -136,7 +136,7 @@ class CodeKnowledgeGraph:
             )
             for filename in filenames:
                 path = Path(current) / filename
-                if path.suffix.lower() not in _SOURCE_SUFFIXES:
+                if path.suffix.lower() not in _SOURCE_SUFFIXES or path.is_symlink():
                     continue
                 try:
                     if path.stat().st_size <= _MAX_SOURCE_BYTES:
