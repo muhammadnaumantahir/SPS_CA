@@ -280,7 +280,8 @@ Contract:
                 require_rollback=True,
                 validated=bool(result.passed and result.meets_coverage_gate),
                 governed=governed,
-                sandboxed=True,
+                sandboxed=False,
+                controlled_execution=True,
                 explicit_user_request=True,
             )
             if not result.passed or not result.meets_coverage_gate or not governed or not dna_result.allowed:
