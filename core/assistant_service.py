@@ -404,7 +404,7 @@ class SpsAssistantService:
             self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} task(s), {sum(item['status'] == 'completed' for item in results)} completed, {sum(item['status'] == 'failed' for item in results)} failed and {sum(item['status'] == 'blocked' for item in results)} blocked.")
             self.agent_team.start_agent(agent_run_id, "M5")
             active_agent = "M5"
-            review_summary = "PASS: All reported capability outcomes are successful." if success else "FINDINGS: Review found a failed or blocked task; the response must remain explicitly unsuccessful."
+            review_summary = "NO EXECUTION FINDINGS: All reported capability tasks completed; external project tests were not run in this chat turn." if success else "FINDINGS: Review found a failed or blocked task; the response must remain explicitly unsuccessful."
             rejected_empty_output = changed and not current.strip()
             if rejected_empty_output:
                 success = False
@@ -427,7 +427,7 @@ class SpsAssistantService:
             trace("Layer 9 · Verification & Validation", "Record validation boundary", "A chat turn must expose whether code changed; project execution is a separate controlled service.", "Return source and capability outcome for the execution layer.", changed=changed)
             trace("Layer 10 · Execution", "Prepare output", "Execution remains downstream from this conversational reasoning path.", "Expose the proposed source without silently executing it in the user's project.", success=success)
             trace_payload = {"status": "completed" if success else "failed", "scenario": {"request": request, "language": language, "filename": filename}, "brain": {"provider": task_plan.provider, "model": task_plan.model, "intent": task_plan.intent, "reasoning": task_plan.reasoning}, "events": trace_events}
-            return AssistantTurn(intent=task_plan.intent, reasoning=task_plan.reasoning, assistant_message=assistant_message, steps=planned_tasks, capability_results=results, output_code=current, original_code=original, layers=self._completed_layers(base, results, changed), brain={"provider": task_plan.provider, "model": task_plan.model}, conversation=updated_conversation, learning_context=learning_context, trace=trace_payload, agent_run=agent_run, success=success, error=(results[-1]["error"] if results and not success else None), elapsed_ms=(perf_counter() - start) * 1000.0)
+            return AssistantTurn(intent=task_plan.intent, reasoning=task_plan.reasoning, assistant_message=assistant_message, steps=planned_tasks, capability_results=results, output_code=current, original_code=original, layers=self._completed_layers(base, results, changed), brain={"provider": task_plan.provider, "model": task_plan.model}, conversation=updated_conversation, learning_context=learning_context, trace=trace_payload, agent_run=agent_run, success=success, error=next((item.get("error") for item in results if item.get("status") in {"failed", "blocked"} and item.get("error")), None), elapsed_ms=(perf_counter() - start) * 1000.0)
         except BrainError as exc:
             message = f"I could not safely plan this turn: {exc}"
             try:
