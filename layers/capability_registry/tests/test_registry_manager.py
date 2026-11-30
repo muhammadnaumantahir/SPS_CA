@@ -461,3 +461,52 @@ class TestCapabilityRegistryManager:
         assert stats["average_reuse_count"] == 4.0
         assert stats["average_test_coverage"] == 92.5
         assert stats["active_count"] == 2
+
+def test_legacy_generated_capability_metadata_gets_conservative_intent_defaults():
+    legacy = CapabilityMetadata.from_dict({
+        "id": "CAP-011",
+        "name": "Legacy parser helper",
+        "description": "Created before intent permissions were stored.",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_011.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "status": "active",
+    })
+
+    assert legacy.allowed_intents == ["code_modification"]
+    assert legacy.forbidden_intents == ["test_generation"]
+
+
+def test_legacy_generated_capability_preserves_known_intent_class():
+    legacy = CapabilityMetadata.from_dict({
+        "id": "CAP-012",
+        "name": "Legacy diagnosis helper",
+        "description": "Older generated diagnosis capability.",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_012.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "intent_class": "bug_diagnosis",
+    })
+
+    assert legacy.allowed_intents == ["bug_diagnosis"]
+    assert legacy.forbidden_intents == ["test_generation"]
+
+
+def test_explicit_empty_generated_capability_policy_remains_deny_all():
+    denied = CapabilityMetadata.from_dict({
+        "id": "CAP-013",
+        "name": "Intentionally disabled generated capability",
+        "description": "Explicit deny-all policy.",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_013.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "allowed_intents": [],
+        "forbidden_intents": [],
+    })
+
+    assert denied.allowed_intents == []
+    assert denied.forbidden_intents == []
+
