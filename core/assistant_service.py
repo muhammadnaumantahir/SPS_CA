@@ -400,8 +400,13 @@ class SpsAssistantService:
                 if result.success and result.modified_code is not None:
                     current = result.modified_code
 
+            execution_failed = not results or any(item["status"] != "completed" for item in results)
+            if execution_failed:
+                # A compound edit is transactional at the conversational boundary:
+                # do not expose a partially applied working source as a successful result.
+                current = original
             changed = current != original
-            success = bool(results) and all(item["status"] == "completed" for item in results)
+            success = not execution_failed
             selected = next((item["id"] for item in reversed(results) if item["status"] == "completed"), "")
             self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} task(s), {sum(item['status'] == 'completed' for item in results)} completed, {sum(item['status'] == 'failed' for item in results)} failed and {sum(item['status'] == 'blocked' for item in results)} blocked.")
             self.agent_team.start_agent(agent_run_id, "M5")
@@ -425,6 +430,9 @@ class SpsAssistantService:
                 "python_syntax_error": python_syntax_error,
                 "external_project_tests_run": False,
             }
+            if rejected_empty_output or python_syntax_error:
+                current = original
+                changed = False
             self.agent_team.complete_agent(agent_run_id, "M5", review_summary)
             assistant_message = (
                 "I rejected the proposed change because it produced an empty source result. No successful modification is being reported."
