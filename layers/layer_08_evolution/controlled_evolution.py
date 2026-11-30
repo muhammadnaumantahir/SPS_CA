@@ -168,11 +168,46 @@ Contract:
         AI-designed candidates use this path before they become visible in the
         canonical Layer-9 capability registry.
         """
+        metadata = dict(files.metadata)
+        if not re.fullmatch(r"CAP-(?:0[1-9][0-9]|[1-9][0-9]{2,})", str(plan.capability_id)):
+            raise ValueError("Generated capability IDs must use the CAP-011+ namespace.")
+        if metadata.get("id") != plan.capability_id or metadata.get("entry_point") != plan.entry_point:
+            raise ValueError("Candidate metadata identity and entry point must match its Layer-8 plan.")
+        if not metadata.get("generated"):
+            raise ValueError("Candidate metadata must identify the capability as generated.")
+        allowed_intents = metadata.get("allowed_intents")
+        forbidden_intents = metadata.get("forbidden_intents", [])
+        supported_intents = {
+            "code_generation", "code_modification", "analysis", "bug_diagnosis",
+            "bug_fixing", "refactoring", "test_generation", "documentation",
+            "validation", "project_operations", "mixed",
+        }
+        if (
+            not isinstance(allowed_intents, list)
+            or not allowed_intents
+            or any(item not in supported_intents for item in allowed_intents)
+        ):
+            raise ValueError("Generated candidates require a non-empty, valid allowed_intents policy.")
+        if not isinstance(forbidden_intents, list) or any(item not in supported_intents for item in forbidden_intents):
+            raise ValueError("Generated candidates contain an invalid forbidden_intents policy.")
+        if set(allowed_intents) & set(forbidden_intents):
+            raise ValueError("A candidate intent cannot be both allowed and forbidden.")
+        if metadata.get("intent_class") not in allowed_intents:
+            raise ValueError("Candidate intent_class must be included in allowed_intents.")
+        planned_languages = {str(item).lower() for item in plan.supported_languages}
+        metadata_languages = {str(item).lower() for item in (metadata.get("supported_languages") or [])}
+        if not planned_languages or planned_languages != metadata_languages:
+            raise ValueError("Candidate supported_languages must match the Layer-8 plan.")
+
+        registry = CapabilityRegistryManager(str(self.registry_path))
+        if registry.get_capability(plan.capability_id) is not None:
+            raise ValueError(f"Capability ID is already registered: {plan.capability_id}")
+        module_dir = (self.generated_dir / plan.capability_id.lower().replace("-", "_")).resolve()
+        if module_dir.exists():
+            raise ValueError(f"Generated candidate directory already exists: {module_dir}")
+
         self._validate_candidate_source(files.capability_code)
         self._validate_candidate_tests(files.tests_code)
-        if not files.metadata.get("generated") or not files.metadata.get("allowed_intents"):
-            raise ValueError("Generated candidate metadata must declare allowed_intents.")
-
         module_dir = self.implement_capability(plan, files)
         try:
             result = self.test_capability(plan.capability_id, project_root=project_root)
