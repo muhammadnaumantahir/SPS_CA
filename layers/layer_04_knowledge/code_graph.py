@@ -340,7 +340,9 @@ class CodeKnowledgeGraph:
                 token.lower() for token in re.findall(r"[A-Za-z0-9_]{3,}", query or "")
                 if len(token) >= 3
             )
-            current = (current_file or "").replace("\\", "/").lstrip("./")
+            current = (current_file or "").replace("\\", "/")
+            while current.startswith("./"):
+                current = current[2:]
             ranked: list[tuple[float, dict[str, Any]]] = []
             for relative, record in files.items():
                 symbols = record.get("symbols", [])
