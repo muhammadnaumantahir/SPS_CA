@@ -9,6 +9,7 @@ import ast
 import hashlib
 import json
 import os
+import posixpath
 import re
 import threading
 from datetime import datetime, timezone
@@ -187,14 +188,17 @@ class CodeKnowledgeGraph:
         }
 
     @staticmethod
-    def _module_candidates(import_name: str) -> list[str]:
+    def _module_candidates(import_name: str, *, from_path: str = "") -> list[str]:
         value = (import_name or "").strip().replace("\\", "/")
         if not value or value.startswith(("http://", "https://", "node:", "@")):
             return []
-        value = value.lstrip(".").replace(".", "/")
-        if not value:
-            return []
         extensions = (".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".java", ".go", ".cs")
+        if value.startswith(("./", "../")):
+            value = posixpath.normpath(posixpath.join(posixpath.dirname(from_path), value))
+        elif not any(value.endswith(ext) for ext in extensions):
+            value = value.lstrip(".").replace(".", "/")
+        if not value or value == ".." or value.startswith("../"):
+            return []
         if any(value.endswith(ext) for ext in extensions):
             return [value]
         return [value + ext for ext in extensions] + [value + "/__init__.py", value + "/index.js", value + "/index.ts"]
@@ -233,7 +237,7 @@ class CodeKnowledgeGraph:
         for relative, record in sorted(files.items()):
             source_id = module_ids[relative]
             for import_name in record.get("imports", []):
-                for candidate in self._module_candidates(str(import_name)):
+                for candidate in self._module_candidates(str(import_name), from_path=relative):
                     if candidate in module_ids:
                         edges.append({"source": source_id, "target": module_ids[candidate], "type": "imports"})
                         break
