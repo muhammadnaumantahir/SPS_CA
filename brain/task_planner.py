@@ -151,8 +151,12 @@ class BrainTaskPlanner:
             intent = str(raw.get("intent_class", "")).strip()
             capability_id = str(raw.get("capability_id", "")).strip()
             deps = raw.get("depends_on", [])
-            if not task_id or task_id in seen or not instruction:
+            if not task_id or len(task_id) > _MAX_TASK_ID_LENGTH or not re.fullmatch(r"[A-Za-z0-9_-]+", task_id):
+                raise ValueError("Brain task IDs must be short and use only letters, numbers, underscores or hyphens")
+            if task_id in seen or not instruction:
                 raise ValueError("Brain task IDs must be unique and instructions non-empty")
+            if len(instruction) > _MAX_TASK_INSTRUCTION_LENGTH:
+                raise ValueError(f"Task instruction for {task_id} exceeds {_MAX_TASK_INSTRUCTION_LENGTH} characters")
             if intent not in _INTENTS:
                 raise ValueError(f"Unsupported task intent: {intent or '<empty>'}")
             if capability_id not in allowed_ids:
