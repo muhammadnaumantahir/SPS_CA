@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
+from memory.personal_memory import PersonalMemoryStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from core.assistant_service import SpsAssistantService
 from core.self_programming_service import SelfProgrammingService
@@ -37,6 +38,7 @@ EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
+personal_memories = PersonalMemoryStore(ROOT / "runtime" / "personal_memories.json")
 evolution = EvolutionEvidenceStore(EVOLUTION_PATH, REGISTRY_PATH)
 trace_store = EvolutionTraceStore(ROOT / "experience" / "traces" / "evolution_history.json", ROOT / "experience" / "traces" / "stage_state.json")
 self_programming = SelfProgrammingService(ROOT)
@@ -44,7 +46,7 @@ long_term = LongTermLearningStore(ROOT / "experience" / "logs" / "long_term_lear
 
 
 def service_for(model: str = "") -> SpsAssistantService:
-    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team, code_graph=code_graph)
+    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team, code_graph=code_graph, personal_memory_store=personal_memories)
 
 
 def capability_directory() -> list[dict[str, Any]]:
@@ -236,6 +238,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/knowledge":
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             self._send(200, code_graph.refresh_and_search(query, limit=20)); return
+        if path == "/api/memories":
+            query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+            memories = personal_memories.search(query, limit=100) if query else personal_memories.list(limit=200)
+            self._send(200, {"memories": memories, "count": personal_memories.count()}); return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
@@ -253,6 +259,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             data = self._json_body()
             if path == "/api/sessions": self._send(201, sessions.create(str(data.get("title", "New chat")))); return
+            if path == "/api/memories":
+                tags = data.get("tags", [])
+                if not isinstance(tags, list):
+                    self._send(400, {"error": "tags must be a list"}); return
+                saved = personal_memories.add(str(data.get("content", "")), category=str(data.get("category", "fact")), tags=tags)
+                self._send(201, {"memory": saved, "count": personal_memories.count()}); return
             if path == "/api/chat": self._handle_chat(data); return
             if path == "/api/chat/stream": self._handle_chat_stream(data); return
             if path == "/api/feedback": self._handle_feedback(data); return
@@ -280,6 +292,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         path = urlparse(self.path).path
+        if path.startswith("/api/memories/"):
+            memory_id = path.rsplit("/", 1)[-1]
+            deleted = personal_memories.delete(memory_id)
+            self._send(200 if deleted else 404, {"deleted": deleted}); return
         if not path.startswith("/api/sessions/"): self._send(404, {"error": "not found"}); return
         deleted = sessions.delete(path.rsplit("/", 1)[-1]); self._send(200 if deleted else 404, {"deleted": True})
 
