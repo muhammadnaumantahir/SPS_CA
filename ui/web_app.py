@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
 from memory.personal_memory import PersonalMemoryStore
+from automation.reminder_store import ReminderError, ReminderStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from core.assistant_service import SpsAssistantService
 from core.self_programming_service import SelfProgrammingService
@@ -40,6 +41,7 @@ agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 agent_recovery = agent_team.recover_interrupted_runs()
 code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
 personal_memories = PersonalMemoryStore(ROOT / "runtime" / "personal_memories.json")
+reminders = ReminderStore(ROOT / "runtime" / "reminders.json")
 evolution = EvolutionEvidenceStore(EVOLUTION_PATH, REGISTRY_PATH)
 trace_store = EvolutionTraceStore(ROOT / "experience" / "traces" / "evolution_history.json", ROOT / "experience" / "traces" / "stage_state.json")
 self_programming = SelfProgrammingService(ROOT)
@@ -243,6 +245,10 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             memories = personal_memories.search(query, limit=100) if query else personal_memories.list(limit=200)
             self._send(200, {"memories": memories, "count": personal_memories.count()}); return
+        if path == "/api/reminders/due":
+            self._send(200, {"reminders": reminders.claim_due(limit=50)}); return
+        if path == "/api/reminders":
+            self._send(200, {"reminders": reminders.list(limit=300)}); return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
@@ -266,6 +272,20 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(400, {"error": "tags must be a list"}); return
                 saved = personal_memories.add(str(data.get("content", "")), category=str(data.get("category", "fact")), tags=tags)
                 self._send(201, {"memory": saved, "count": personal_memories.count()}); return
+            if path == "/api/reminders":
+                try:
+                    reminder = reminders.create(
+                        str(data.get("title", "")),
+                        str(data.get("due_at", "")),
+                        timezone_name=str(data.get("timezone", "UTC")),
+                    )
+                except ReminderError as exc:
+                    self._send(400, {"error": str(exc)}); return
+                self._send(201, {"reminder": reminder}); return
+            if path.startswith("/api/reminders/") and path.endswith("/complete"):
+                reminder_id = path.split("/")[-2]
+                completed = reminders.complete(reminder_id)
+                self._send(200 if completed else 404, {"completed": completed}); return
             if path == "/api/chat": self._handle_chat(data); return
             if path == "/api/chat/stream": self._handle_chat_stream(data); return
             if path == "/api/feedback": self._handle_feedback(data); return
@@ -293,6 +313,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:
         path = urlparse(self.path).path
+        if path.startswith("/api/reminders/"):
+            reminder_id = path.rsplit("/", 1)[-1]
+            deleted = reminders.delete(reminder_id)
+            self._send(200 if deleted else 404, {"deleted": deleted}); return
         if path.startswith("/api/memories/"):
             memory_id = path.rsplit("/", 1)[-1]
             deleted = personal_memories.delete(memory_id)
