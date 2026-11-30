@@ -20,7 +20,7 @@ def test_navigation_removes_overview_and_keeps_core_views():
 
     assert 'data-view="overview"' not in html
     assert 'id="view-overview"' not in html
-    for view in ("chat", "agents", "knowledge", "memory", "architecture", "capabilities", "evolution"):
+    for view in ("chat", "agents", "knowledge", "memory", "reminders", "architecture", "capabilities", "evolution"):
         assert f'data-view="{view}"' in html
         assert f'id="view-{view}"' in html
 
@@ -164,4 +164,21 @@ def test_agents_api_exposes_startup_recovery_summary():
     assert '"startup_recovery": agent_recovery' in source
     assert "data.startup_recovery?.recovered_runs" in js
     assert "Recovered at startup" in js
+
+def test_reminder_api_and_dashboard_controls_are_exposed():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert 'path == "/api/reminders/due"' in source
+    assert 'path == "/api/reminders"' in source
+    assert 'reminders.claim_due(limit=50)' in source
+    assert 'reminders.create(' in source
+    assert 'reminders.complete(reminder_id)' in source
+    assert 'reminders.delete(reminder_id)' in source
+    assert 'id="view-reminders"' in html
+    assert 'id="reminderForm"' in html
+    assert 'id="enableReminderNotifications"' in html
+    assert "async function pollReminderNotifications()" in js
+    assert "window.setInterval(pollReminderNotifications,30000)" in js
 
