@@ -385,6 +385,7 @@ class SpsAssistantService:
                     "name": template.name,
                     "status": "completed" if result.success else "failed",
                     "summary": result.summary,
+                    "findings": list(result.findings or []),
                     "error": result.error,
                     "reason": task.instruction,
                     "adaptation": adaptation_record.to_dict(),
