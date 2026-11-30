@@ -13,6 +13,7 @@ from typing import Any, Optional
 from pathlib import Path
 
 from brain import Brain, BrainError
+from brain.task_planner import BrainTaskPlanner
 from brain.agent_team import AgentTeamError, MiaAgentTeam
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from capabilities.base import CapabilityContext
@@ -94,6 +95,7 @@ class SpsAssistantService:
         self.meta_learning = MetaLearner()
         self.adaptation = Adaptation()
         self.brain = Brain(provider=provider, model=model, timeout_seconds=timeout_seconds)
+        self.task_planner = BrainTaskPlanner(provider=self.brain.llm.provider, model=model, timeout_seconds=timeout_seconds)
         self.timeout_seconds = timeout_seconds
         self.agent_team = agent_team or MiaAgentTeam(Path(experience_path).parent / "agent_runs.json")
         self.code_graph = code_graph
