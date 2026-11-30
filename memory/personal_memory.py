@@ -117,9 +117,9 @@ class PersonalMemoryStore:
         """
         text = str(message or "").strip()
         patterns = (
-            r"^(?:please\\s+)?remember\\s+(?:that|my|i|we|our|this)\\s+(?P<content>.+)$",
-            r"^(?:please\\s+)?keep\\s+in\\s+mind\\s+that\\s+(?P<content>.+)$",
-            r"^(?:please\\s+)?save\\s+(?:this\\s+)?memory\\s*:\\s*(?P<content>.+)$",
+            r"^(?:please\s+)?remember\s+(?:that|my|i|we|our|this)\s+(?P<content>.+)$",
+            r"^(?:please\s+)?keep\s+in\s+mind\s+that\s+(?P<content>.+)$",
+            r"^(?:please\s+)?save\s+(?:this\s+)?memory\s*:\s*(?P<content>.+)$",
         )
         content = ""
         for pattern in patterns:
