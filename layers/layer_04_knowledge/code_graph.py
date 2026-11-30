@@ -21,7 +21,7 @@ _SOURCE_SUFFIXES = {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".java"
 _IGNORED_DIRS = {
     ".git", ".venv", "venv", "env", "node_modules", "__pycache__", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", ".tox", ".nox", "build", "dist", "target",
-    "coverage", "htmlcov", "runtime", ".next", ".dart_tool", "vendor",
+    "coverage", "htmlcov", "runtime", ".next", ".dart_tool", "vendor", "secrets", "credentials", ".ssh", "private", "artifacts",
 }
 _MAX_SOURCE_BYTES = 2_000_000
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
@@ -91,7 +91,7 @@ class CodeKnowledgeGraph:
         root: str | Path,
         store_path: str | Path,
         *,
-        max_files: int = 2500,
+        max_files: int = 1200,
         max_matches: int = 12,
     ) -> None:
         self.root = Path(root).resolve()
@@ -182,9 +182,9 @@ class CodeKnowledgeGraph:
             unique_symbols[str(symbol["qualified_name"])] = symbol
         return {
             "language": language,
-            "symbols": list(unique_symbols.values())[:500],
-            "imports": list(dict.fromkeys(imports))[:500],
-            "calls": list(dict.fromkeys(calls))[:1000],
+            "symbols": list(unique_symbols.values())[:300],
+            "imports": list(dict.fromkeys(imports))[:150],
+            "calls": list(dict.fromkeys(calls))[:300],
         }
 
     @staticmethod
