@@ -67,7 +67,8 @@ async function send(){
         code,
         filename:$('filename').value||'main.py',
         model:state.model,
-        conversation
+        conversation,
+        timezone:reminderTimezone()
       })
     });
     let d;
