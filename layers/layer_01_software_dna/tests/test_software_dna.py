@@ -44,6 +44,19 @@ class TestSoftwareDNAInMemory:
         assert result.allowed is False
         assert {r.id for r in result.violated_hard_rules} >= {"rule_002", "rule_003", "rule_004", "rule_007"}
 
+    def test_self_change_passes_with_controlled_execution_without_claiming_sandbox(self):
+        dna = make_dna()
+        result = dna.check_action(
+            "change core logic",
+            affected_files=["core/example.py"],
+            governed=True,
+            validated=True,
+            sandboxed=False,
+            controlled_execution=True,
+            require_rollback=True,
+        )
+        assert result.allowed is True
+
     def test_self_change_passes_when_boundaries_are_established(self):
         dna = make_dna()
         result = dna.check_action(
