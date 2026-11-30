@@ -165,8 +165,13 @@ class CodeKnowledgeGraph:
                 pass
         else:
             symbols = [
-                {"name": name, "qualified_name": name, "kind": "declaration", "line": line}
-                for line, name in enumerate(_GENERIC_SYMBOL_RE.findall(source), start=1)
+                {
+                    "name": match.group(1),
+                    "qualified_name": match.group(1),
+                    "kind": "declaration",
+                    "line": source.count("\n", 0, match.start()) + 1,
+                }
+                for match in _GENERIC_SYMBOL_RE.finditer(source)
             ]
             for match in _GENERIC_IMPORT_RE.finditer(source):
                 imports.append(next((value for value in match.groups() if value), ""))
