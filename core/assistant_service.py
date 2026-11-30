@@ -133,6 +133,7 @@ class SpsAssistantService:
         language: str,
         filename: str,
         conversation: Optional[list[dict[str, Any]]] = None,
+        memory_context: Optional[list[dict[str, Any]]] = None,
     ) -> AssistantTurn:
         start = perf_counter()
         original = code
@@ -187,6 +188,7 @@ class SpsAssistantService:
                 conversation=history,
                 knowledge_context={"language": knowledge.language, "file_path": knowledge.file_path, "symbols": list(knowledge.symbols), "capabilities": list(knowledge.capabilities), "facts": knowledge.facts},
                 experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
+                memory_context=memory_context,
             )
             trace("Layer 3 · Cognitive", "Plan the requested behavior", "The Brain selects intent and capability steps, not raw uncontrolled execution.", "Brain planning against the validated context.", intent=plan.intent, reasoning=plan.reasoning, steps=plan.steps)
 
