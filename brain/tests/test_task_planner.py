@@ -131,3 +131,8 @@ def test_generated_capability_is_rejected_when_intent_is_forbidden():
     else:
         raise AssertionError("expected forbidden generated capability intent to be rejected")
 
+def test_parse_json_inside_markdown_code_fence():
+    payload = {"intent": "Analyze code", "tasks": []}
+    raw = "```json" + chr(10) + __import__("json").dumps(payload) + chr(10) + "```"
+
+    assert BrainTaskPlanner._parse(raw) == payload
