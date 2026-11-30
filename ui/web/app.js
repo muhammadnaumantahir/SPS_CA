@@ -136,6 +136,14 @@ async function loadAgents(){
       const output=task?.output||task?.error||'Waiting for a run.';
       return `<article class="agent-card"><div class="agent-card-head"><span class="agent-card-id">${esc(spec.id)}</span><span class="agent-state ${esc(status)}">${esc(status)}</span></div><h3>${esc(spec.name)}</h3><p>${esc(spec.mission)}</p><div class="agent-output">${esc(output)}</div>${spec.depends_on?.length?`<p style="margin-top:8px">Depends on: ${esc(spec.depends_on.join(', '))}</p>`:'<p style="margin-top:8px">Entry stage</p>'}</article>`;
     }).join('');
+    const subTasks=latest?.tasks||[];
+    const subCompleted=subTasks.filter(task=>task.status==='completed').length;
+    const subFailed=subTasks.filter(task=>task.status==='failed').length;
+    const subBlocked=subTasks.filter(task=>task.status==='blocked').length;
+    $('agentTaskBoard').innerHTML=subTasks.length?(
+      `<div class="agent-task-summary">${subCompleted}/${subTasks.length} completed · ${subFailed} failed · ${subBlocked} blocked</div>`+
+      subTasks.map((task,index)=>`<article class="agent-task-row"><div class="agent-task-row-head"><b>${esc(task.task_id||('task_'+(index+1)))}</b><span class="task-state ${esc(task.status||'pending')}">${esc(task.status||'pending')}</span></div><p>${esc(task.instruction||'')}</p><small>${esc(task.capability_id||'No capability')}${task.depends_on?.length?' · depends on '+esc(task.depends_on.join(', ')):''}</small>${task.summary?`<div class="task-result-summary">${esc(task.summary)}</div>`:''}${task.error?`<div class="task-result-error">${esc(task.error)}</div>`:''}</article>`).join('')
+    ):'<div class="empty-state">The latest run has no capability subtasks. General conversation does not require code tasks.</div>';
     $('agentHistory').innerHTML=runs.length?runs.slice(0,10).map(run=>`<div class="agent-history-row"><div><strong>${esc(run.goal||'Agent task')}</strong><small>${esc(run.run_id||'')}</small></div><span>${esc(String(run.status||'unknown').replaceAll('_',' '))} · ${esc(timeLabel(run.created_at))}</span></div>`).join(''):'<div class="empty-state">Mia has not recorded an agent run yet.</div>';
   } catch(error) {
     $('agentOverview').innerHTML='';
