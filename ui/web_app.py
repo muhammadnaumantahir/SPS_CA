@@ -286,6 +286,14 @@ class Handler(BaseHTTPRequestHandler):
                 reminder_id = path.split("/")[-2]
                 completed = reminders.complete(reminder_id)
                 self._send(200 if completed else 404, {"completed": completed}); return
+            if path.startswith("/api/reminders/") and path.endswith("/notified"):
+                reminder_id = path.split("/")[-2]
+                notified = reminders.acknowledge_notification(reminder_id)
+                self._send(200 if notified else 404, {"notified": notified}); return
+            if path.startswith("/api/reminders/") and path.endswith("/release"):
+                reminder_id = path.split("/")[-2]
+                released = reminders.release_notification_claim(reminder_id)
+                self._send(200 if released else 404, {"released": released}); return
             if path == "/api/chat": self._handle_chat(data); return
             if path == "/api/chat/stream": self._handle_chat_stream(data); return
             if path == "/api/feedback": self._handle_feedback(data); return
