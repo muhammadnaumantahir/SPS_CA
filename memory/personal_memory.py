@@ -109,6 +109,51 @@ class PersonalMemoryStore:
             self._save(data)
             return record
 
+    def save_explicit_chat_request(self, message: str) -> dict[str, Any] | None:
+        """Save only clearly phrased user instructions to remember a fact.
+
+        Deliberately does not interpret "remind me to ..." or ordinary
+        statements as durable memory; scheduling is a separate feature.
+        """
+        text = str(message or "").strip()
+        patterns = (
+            r"^(?:please\\s+)?remember\\s+(?:that|my|i|we|our|this)\\s+(?P<content>.+)$",
+            r"^(?:please\\s+)?keep\\s+in\\s+mind\\s+that\\s+(?P<content>.+)$",
+            r"^(?:please\\s+)?save\\s+(?:this\\s+)?memory\\s*:\\s*(?P<content>.+)$",
+        )
+        content = ""
+        for pattern in patterns:
+            match = re.match(pattern, text, re.IGNORECASE | re.DOTALL)
+            if match:
+                content = match.group("content").strip()
+                break
+        if not content:
+            return None
+        if len(content) > 1200:
+            raise ValueError("The memory request exceeds 1200 characters.")
+        lowered = content.lower()
+        if any(token in lowered for token in ("password", "passcode", "api key", "access token", "private key", "recovery code")):
+            raise ValueError("Mia does not save passwords, access tokens or recovery codes as personal memory.")
+
+        category = "fact"
+        if any(token in lowered for token in ("prefer", "preference", "always use", "avoid", "default to", "i like")):
+            category = "preference"
+        elif any(token in lowered for token in ("project", "repository", "repo", "application", "app ", "website")):
+            category = "project"
+        elif any(token in lowered for token in ("my goal", "i want to", "aim to", "long-term goal")):
+            category = "goal"
+        elif any(token in lowered for token in ("workflow", "branch", "commit", "development process", "coding process")):
+            category = "workflow"
+        elif any(token in lowered for token in ("windows", "ollama", "laptop", "desktop", "environment", "operating system")):
+            category = "environment"
+
+        tags = [
+            token.lower()
+            for token in re.findall(r"[A-Za-z0-9_]{3,}", content)
+            if token.lower() not in _STOP_WORDS
+        ][:12]
+        return self.add(content, category=category, tags=tags, source="explicit_chat_request")
+
     def list(self, *, category: str = "", limit: int = 200) -> list[dict[str, Any]]:
         limit = min(max(int(limit), 0), 500)
         with self._lock:
