@@ -124,6 +124,31 @@ def test_explicit_chat_reminder_is_saved_and_confirmed_by_mia(tmp_path: Path):
     assert [agent["status"] for agent in turn.agent_run["agents"]] == ["completed"] * 6
 
 
+
+def test_explicit_memory_request_is_not_claimed_saved_without_memory_store(tmp_path: Path):
+    provider = FakeProvider({"response": "I will remember that forever."})
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+        personal_memory_store=None,
+    )
+
+    turn = service.run_turn(
+        request="Please remember that I prefer local models.",
+        code="",
+        language="unknown",
+        filename="main.py",
+    )
+
+    assert turn.success is True
+    assert "did not save" in turn.assistant_message.lower()
+    assert "storage is not available" in turn.assistant_message.lower()
+    assert turn.learning_context["explicit_memory_save_error"]
+    assert turn.learning_context.get("explicit_memory_saved") is None
+
+
 def test_explicit_remember_message_is_saved_and_answered_in_general_chat(tmp_path: Path):
     memories = PersonalMemoryStore(tmp_path / "personal_memories.json")
     provider = FakeProvider({
