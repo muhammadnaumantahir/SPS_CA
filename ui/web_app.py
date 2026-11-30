@@ -10,7 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
+from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from core.assistant_service import SpsAssistantService
 from core.self_programming_service import SelfProgrammingService
 from layers.architecture import architecture_manifest
@@ -35,6 +36,7 @@ EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 
 sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
+code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
 evolution = EvolutionEvidenceStore(EVOLUTION_PATH, REGISTRY_PATH)
 trace_store = EvolutionTraceStore(ROOT / "experience" / "traces" / "evolution_history.json", ROOT / "experience" / "traces" / "stage_state.json")
 self_programming = SelfProgrammingService(ROOT)
@@ -42,7 +44,7 @@ long_term = LongTermLearningStore(ROOT / "experience" / "logs" / "long_term_lear
 
 
 def service_for(model: str = "") -> SpsAssistantService:
-    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team)
+    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team, code_graph=code_graph)
 
 
 def capability_directory() -> list[dict[str, Any]]:
@@ -231,6 +233,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/evaluation/runs": self._send(200, {"runs": evaluation_runs()}); return
         if path == "/api/sessions": self._send(200, {"sessions": sessions.list()}); return
         if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20)}); return
+        if path == "/api/knowledge":
+            query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
+            self._send(200, code_graph.refresh_and_search(query, limit=20)); return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
