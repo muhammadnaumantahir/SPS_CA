@@ -7,6 +7,8 @@ follow one backend path.
 
 from __future__ import annotations
 
+import ast
+
 from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Optional
@@ -406,14 +408,32 @@ class SpsAssistantService:
             active_agent = "M5"
             review_summary = "NO EXECUTION FINDINGS: All reported capability tasks completed; external project tests were not run in this chat turn." if success else "FINDINGS: Review found a failed or blocked task; the response must remain explicitly unsuccessful."
             rejected_empty_output = changed and not current.strip()
+            python_syntax_error: str | None = None
             if rejected_empty_output:
                 success = False
                 review_summary = "FINDINGS: Review rejected an empty modified source result."
+            elif changed and language.lower() == "python":
+                try:
+                    ast.parse(current, filename=filename or "<mia-output>")
+                except SyntaxError as syntax_error:
+                    python_syntax_error = f"Line {syntax_error.lineno or '?'}: {syntax_error.msg}"
+                    success = False
+                    review_summary = "FINDINGS: The proposed Python source did not pass AST syntax parsing: " + python_syntax_error
+            learning_context["m5_review"] = {
+                "status": "findings" if not success else ("syntax_checked" if changed and language.lower() == "python" else "capability_outcomes_reviewed"),
+                "python_ast_syntax": "failed" if python_syntax_error else ("passed" if changed and language.lower() == "python" else "not_applicable"),
+                "python_syntax_error": python_syntax_error,
+                "external_project_tests_run": False,
+            }
             self.agent_team.complete_agent(agent_run_id, "M5", review_summary)
             assistant_message = (
                 "I rejected the proposed change because it produced an empty source result. No successful modification is being reported."
                 if rejected_empty_output
-                else self._assistant_message(task_plan.intent, task_plan.reasoning, results, changed, current, language)
+                else (
+                    "I rejected the proposed Python change because it contains a syntax error: " + python_syntax_error
+                    if python_syntax_error
+                    else self._assistant_message(task_plan.intent, task_plan.reasoning, results, changed, current, language)
+                )
             )
             updated_conversation = [*history, {"role": "user", "content": request}, {"role": "assistant", "content": assistant_message}]
             self._record_experience(request=request, language=language, selected_capability=selected, success=success, outcome=assistant_message, elapsed=perf_counter() - start)
@@ -424,7 +444,7 @@ class SpsAssistantService:
             learning_context["optimization_cycle"] = optimization_plan.to_dict()
             trace("Layer 6 · Meta-Learning", "Assess threshold-triggered optimization", "New Experience evidence can qualify the next controlled optimization cycle.", "OptimizationCycleService evaluates thresholds and cooldown, then records only triggered plans.", triggered=optimization_plan.triggered, cycle_id=optimization_plan.cycle_id, reasons=optimization_plan.reasons)
             trace("Layer 8 · Evolution", "Evaluate reuse/growth opportunity", "Successful or failed use becomes evidence for controlled self-programming.", "Record the selected capability outcome for future evolution.", selected_capability=selected, changed=changed)
-            trace("Layer 9 · Verification & Validation", "Record validation boundary", "A chat turn must expose whether code changed; project execution is a separate controlled service.", "Return source and capability outcome for the execution layer.", changed=changed)
+            trace("Layer 9 · Verification & Validation", "Review proposed output without silently running the project test suite", "M5 performs a lightweight Python AST syntax check when Python source changes; other language checks and external project tests are explicitly reported as not run.", "M5 records capability outcomes, empty-output checks and the Python parser result while preserving the user's manual test boundary.", changed=changed, review=learning_context["m5_review"])
             trace("Layer 10 · Execution", "Prepare output", "Execution remains downstream from this conversational reasoning path.", "Expose the proposed source without silently executing it in the user's project.", success=success)
             trace_payload = {"status": "completed" if success else "failed", "scenario": {"request": request, "language": language, "filename": filename}, "brain": {"provider": task_plan.provider, "model": task_plan.model, "intent": task_plan.intent, "reasoning": task_plan.reasoning}, "events": trace_events}
             return AssistantTurn(intent=task_plan.intent, reasoning=task_plan.reasoning, assistant_message=assistant_message, steps=planned_tasks, capability_results=results, output_code=current, original_code=original, layers=self._completed_layers(base, results, changed), brain={"provider": task_plan.provider, "model": task_plan.model}, conversation=updated_conversation, learning_context=learning_context, trace=trace_payload, agent_run=agent_run, success=success, error=next((item.get("error") for item in results if item.get("status") in {"failed", "blocked"} and item.get("error")), None), elapsed_ms=(perf_counter() - start) * 1000.0)
