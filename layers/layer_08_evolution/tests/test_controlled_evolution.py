@@ -1,8 +1,12 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
 from layers.layer_08_evolution.controlled_evolution import ControlledEvolutionEngine
+from layers.layer_08_evolution.models import CapabilityPlan, GeneratedCapabilityFiles, TestRunResult
+from layers.layer_02_governance.models import DecisionStatus
+from layers.capability_registry import CapabilityRegistryManager
 
 
 class FakeLLM:
@@ -47,3 +51,110 @@ def test_candidate_contract_requires_run():
         ControlledEvolutionEngine._validate_candidate_source(
             "SUPPORTED_LANGUAGES=['python']\nTRIGGER_PATTERN='x'\n"
         )
+
+def _candidate(plan):
+    source = (
+        "from capabilities.base import CapabilityContext, CapabilityResult\n"
+        "SUPPORTED_LANGUAGES = ['python']\n"
+        "TRIGGER_PATTERN = 'example_gap'\n"
+        "def run(context: CapabilityContext) -> CapabilityResult:\n"
+        "    if not context.code.strip():\n"
+        "        return CapabilityResult.fail(error='empty input')\n"
+        "    return CapabilityResult.ok(summary='candidate')\n"
+    )
+    return GeneratedCapabilityFiles(
+        capability_code=source,
+        tests_code="def test_candidate_contract():\n    assert True\n",
+        metadata={
+            "id": plan.capability_id,
+            "name": plan.name,
+            "version": "1.0.0",
+            "description": plan.description,
+            "entry_point": plan.entry_point,
+            "origin": "generated",
+            "status": "active",
+            "supported_languages": ["python"],
+            "target_languages": ["python"],
+            "generated": True,
+            "allowed_intents": ["bug_fixing"],
+            "forbidden_intents": ["test_generation"],
+            "intent_class": "bug_fixing",
+            "tags": ["generated", "example"],
+        },
+        readme="Generated candidate test.",
+    )
+
+
+def _promotion_engine(tmp_path):
+    engine = ControlledEvolutionEngine(
+        seeds_dir=str(tmp_path / "seeds"),
+        generated_dir=str(tmp_path / "generated"),
+        registry_path=str(tmp_path / "capabilities_registry.json"),
+        llm=FakeLLM(),
+    )
+    engine.test_capability = lambda *args, **kwargs: TestRunResult(
+        passed=True,
+        tests_run=3,
+        tests_failed=0,
+        coverage_percent=90.0,
+    )
+    engine.governance_gate.make_decision = lambda **kwargs: SimpleNamespace(decision=DecisionStatus.AUTO_APPROVED)
+    engine.dna.check_action = lambda *args, **kwargs: SimpleNamespace(
+        allowed=True,
+        checked_rule_ids=["DNA-001"],
+        violated_hard_rules=[],
+        warnings=[],
+    )
+    return engine
+
+
+def test_promote_candidate_registers_in_canonical_capability_registry(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Example Handler",
+        description="A reusable test candidate.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+        provenance={"allowed_intents": ["bug_fixing"], "forbidden_intents": ["test_generation"]},
+    )
+
+    result = engine.promote_candidate(plan, _candidate(plan), project_root=str(tmp_path))
+
+    registry = CapabilityRegistryManager(str(tmp_path / "capabilities_registry.json"))
+    promoted = registry.get_capability("CAP-011")
+    raw = json.loads((tmp_path / "capabilities_registry.json").read_text(encoding="utf-8"))
+
+    assert result["promoted"] is True
+    assert result["registered"] is True
+    assert promoted is not None
+    assert promoted.allowed_intents == ["bug_fixing"]
+    assert promoted.forbidden_intents == ["test_generation"]
+    assert len(raw["capabilities"]) == 1
+    assert "CAP-011" not in raw
+
+
+def test_promote_candidate_rolls_back_when_governance_is_pending(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    engine.governance_gate.make_decision = lambda **kwargs: SimpleNamespace(decision=DecisionStatus.PENDING_HUMAN_REVIEW)
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Example Handler",
+        description="Requires human governance approval.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+        provenance={"allowed_intents": ["bug_fixing"]},
+    )
+
+    result = engine.promote_candidate(plan, _candidate(plan), project_root=str(tmp_path))
+
+    registry = CapabilityRegistryManager(str(tmp_path / "capabilities_registry.json"))
+    module_dir = tmp_path / "generated" / "cap_011"
+    assert result["promoted"] is False
+    assert result["registered"] is False
+    assert result["rolled_back"] is True
+    assert module_dir.exists() is False
+    assert registry.get_capability("CAP-011") is None
+
