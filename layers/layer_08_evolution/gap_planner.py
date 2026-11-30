@@ -90,6 +90,8 @@ class CapabilityGapPlanner:
                 "how": "Layer 8 gap planner converted an unmet capability requirement into a CapabilityPlan",
                 "language": language.lower(),
                 "task_id": task_id,
+                "allowed_intents": self._infer_allowed_intents(task_description),
+                "forbidden_intents": ["test_generation"] if "test_generation" not in self._infer_allowed_intents(task_description) else [],
             },
         )
 
@@ -129,6 +131,30 @@ class CapabilityGapPlanner:
                 return trigger
         words = [word for word in re.findall(r"[a-z0-9]+", text) if len(word) > 3]
         return _slugify("_".join(words[:4])) or "general_capability_gap"
+
+    @staticmethod
+    def _infer_allowed_intents(task_description: str) -> list[str]:
+        """Assign the narrowest capability intent supported by the requested gap."""
+        text = task_description.lower()
+        if re.search(r"\b(generate|write|create|add|make)\b.*\b(tests?|pytest|unit tests?)\b", text):
+            return ["test_generation"]
+        if re.search(r"\b(find|detect|diagnos|debug|identify)\w*\b.*\b(bug|error|issue|exception|failure)\b", text):
+            return ["bug_diagnosis"]
+        if re.search(r"\b(fix|repair|resolve)\b.*\b(bug|error|issue|exception|failure)\b", text):
+            return ["bug_fixing"]
+        if re.search(r"\b(refactor|optimi[sz]e|cleanup|clean up)\b", text):
+            return ["refactoring"]
+        if re.search(r"\b(document|documentation|docstring|readme)\b", text):
+            return ["documentation"]
+        if re.search(r"\b(explain|analy[sz]e|understand|inspect)\b", text):
+            return ["analysis"]
+        if re.search(r"\b(validate|validation|verify|check correctness|check syntax)\b", text):
+            return ["validation"]
+        if re.search(r"\b(create|add|delete|remove|move|rename)\b.*\b(file|folder|directory|project|module|package)\b", text):
+            return ["project_operations"]
+        if re.search(r"\b(write|create|build|generate|make|develop|implement)\b.*\b(code|program|script|application|app|function|solution)\b", text):
+            return ["code_generation"]
+        return ["code_modification"]
 
     @staticmethod
     def _display_name(trigger_pattern: str) -> str:
