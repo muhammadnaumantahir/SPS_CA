@@ -543,43 +543,45 @@ class SpsAssistantService:
                     "language": language,
                     "timeout_seconds": self.timeout_seconds,
                 }
-                adapted_params, adaptation_record = self.adaptation.adapt_and_record(
-                    record_id=f"adapt_{len(self.experience.tasks) + len(results) + 1:05d}",
-                    base_capability_id=template.id,
-                    capability_params=capability_params,
-                    task_context={"target_language": language, "complex": len(code) > 4000, "task_id": task.id},
-                    target_code=current,
-                )
-                capability_params.update(adapted_params)
-                trace(
-                    "Layer 7 · Adaptation",
-                    "Adapt capability parameters",
-                    "The same capability may need different context for this request.",
-                    "Adaptation record derived from task and current code.",
-                    capability_id=template.id,
-                    task_id=task.id,
-                    adaptation=adaptation_record.to_dict(),
-                )
+                adaptation_record = None
                 try:
-                    result = load_entry_point(template)(
-                        CapabilityContext(
-                            code=current,
-                            language=language,
-                            file_path=filename,
-                            project_path="",
-                            parameters=capability_params,
-                            metadata={
-                                "request": task_request,
-                                "task_instruction": task.instruction,
-                                "task_id": task.id,
-                                "depends_on": list(task.depends_on),
-                                "dependency_results": dependencies,
-                                "brain_reason": task.instruction,
-                                "conversation": history,
-                                "adaptation": adaptation_record.to_dict(),
-                            },
-                        )
+                    adapted_params, adaptation_record = self.adaptation.adapt_and_record(
+                        record_id=f"adapt_{len(self.experience.tasks) + len(results) + 1:05d}",
+                        base_capability_id=template.id,
+                        capability_params=capability_params,
+                        task_context={"target_language": language, "complex": len(code) > 4000, "task_id": task.id},
+                        target_code=current,
                     )
+                    capability_params.update(adapted_params)
+                    trace(
+                        "Layer 7 · Adaptation",
+                        "Adapt capability parameters",
+                        "The same capability may need different context for this request.",
+                        "Adaptation record derived from task and current code.",
+                        capability_id=template.id,
+                        task_id=task.id,
+                        adaptation=adaptation_record.to_dict(),
+                    )
+                    try:
+                        result = load_entry_point(template)(
+                            CapabilityContext(
+                                code=current,
+                                language=language,
+                                file_path=filename,
+                                project_path="",
+                                parameters=capability_params,
+                                metadata={
+                                    "request": task_request,
+                                    "task_instruction": task.instruction,
+                                    "task_id": task.id,
+                                    "depends_on": list(task.depends_on),
+                                    "dependency_results": dependencies,
+                                    "brain_reason": task.instruction,
+                                    "conversation": history,
+                                    "adaptation": adaptation_record.to_dict(),
+                                },
+                            )
+                        )
 
                 except Exception as capability_error:  # noqa: BLE001
                     error_message = f"{type(capability_error).__name__}: {capability_error}"
@@ -596,7 +598,7 @@ class SpsAssistantService:
                         "findings": [],
                         "error": error_message,
                         "reason": task.instruction,
-                        "adaptation": adaptation_record.to_dict(),
+                        "adaptation": adaptation_record.to_dict() if adaptation_record is not None else None,
                     }
                     results.append(failed_result)
                     result_by_task[task.id] = failed_result
