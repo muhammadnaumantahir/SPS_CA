@@ -343,3 +343,36 @@ class TestCapabilityRegistry:
         assert len(restored.capabilities) == 2
         assert restored.capabilities[0].id == "CAP-001"
         assert restored.capabilities[1].generated == True
+
+def test_legacy_generated_metadata_gets_conservative_intent_permissions():
+    capability = CapabilityMetadata.from_dict({
+        "id": "CAP-011",
+        "name": "Legacy generated helper",
+        "description": "Older metadata without intent permissions",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_011.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "status": "active",
+    })
+
+    assert capability.allowed_intents == ["code_modification"]
+    assert capability.forbidden_intents == ["test_generation"]
+
+
+def test_explicit_generated_intent_permissions_are_preserved():
+    capability = CapabilityMetadata.from_dict({
+        "id": "CAP-012",
+        "name": "Generated test creator",
+        "description": "A generated test creator",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_012.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "allowed_intents": ["test_generation"],
+        "forbidden_intents": [],
+    })
+
+    assert capability.allowed_intents == ["test_generation"]
+    assert capability.forbidden_intents == []
+
