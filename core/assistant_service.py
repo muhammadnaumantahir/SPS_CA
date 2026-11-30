@@ -249,38 +249,153 @@ class SpsAssistantService:
             self.agent_team.start_agent(agent_run_id, "M3")
             active_agent = "M3"
 
-            plan = self.brain.plan(
+            knowledge_context = {
+                "language": knowledge.language,
+                "file_path": knowledge.file_path,
+                "symbols": list(knowledge.symbols),
+                "capabilities": list(knowledge.capabilities),
+                "facts": knowledge.facts,
+            }
+            task_plan = self.task_planner.plan(
                 request=request,
                 code=code,
                 language=language,
                 file_path=filename,
                 capability_catalog=catalog,
+                intent_class=Brain.infer_intent_class(request, code, filename),
                 conversation=history,
-                knowledge_context={"language": knowledge.language, "file_path": knowledge.file_path, "symbols": list(knowledge.symbols), "capabilities": list(knowledge.capabilities), "facts": knowledge.facts},
+                knowledge_context=knowledge_context,
                 experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
                 memory_context=combined_memory_context,
             )
-            trace("Layer 3 · Cognitive", "Plan the requested behavior", "The Brain selects intent and capability steps, not raw uncontrolled execution.", "Brain planning against the validated context.", intent=plan.intent, reasoning=plan.reasoning, steps=plan.steps)
-            self.agent_team.complete_agent(agent_run_id, "M3", f"Brain created a plan with {len(plan.steps)} capability step(s): {plan.intent}")
+            planned_tasks = [
+                {
+                    "task_id": task.id,
+                    "capability_id": task.capability_id,
+                    "reason": task.instruction,
+                    "instruction": task.instruction,
+                    "intent_class": task.intent_class,
+                    "depends_on": list(task.depends_on),
+                }
+                for task in task_plan.tasks
+            ]
+            learning_context["agent_task_plan"] = task_plan.as_dict()
+            trace(
+                "Layer 3 · Cognitive",
+                "Decompose the objective into dependency-aware tasks",
+                "M3 must turn compound requests into ordered, independently trackable work.",
+                "BrainTaskPlanner validates task IDs, capability eligibility and earlier-task dependencies before M4 receives the plan.",
+                intent=task_plan.intent,
+                reasoning=task_plan.reasoning,
+                tasks=planned_tasks,
+            )
+            self.agent_team.complete_agent(agent_run_id, "M3", f"M3 decomposed the request into {len(planned_tasks)} validated task(s): {task_plan.intent}")
             self.agent_team.start_agent(agent_run_id, "M4")
             active_agent = "M4"
 
             current = code
             results: list[dict[str, Any]] = []
-            for step in plan.steps:
-                template = next((cap for cap in self.registry.list_all_capabilities() if cap.id == step["capability_id"]), None)
+            result_by_task: dict[str, dict[str, Any]] = {}
+            for task in task_plan.tasks:
+                dependencies = [result_by_task.get(dep) for dep in task.depends_on]
+                missing_dependencies = [
+                    dep for dep, result_item in zip(task.depends_on, dependencies)
+                    if result_item is None or result_item.get("status") != "completed"
+                ]
+                if missing_dependencies:
+                    blocked_result = {
+                        "id": task.capability_id,
+                        "task_id": task.id,
+                        "instruction": task.instruction,
+                        "depends_on": list(task.depends_on),
+                        "capability_id": task.capability_id,
+                        "name": task.capability_id,
+                        "status": "blocked",
+                        "summary": "Task was not run because a prerequisite task did not complete.",
+                        "error": "Uncompleted dependencies: " + ", ".join(missing_dependencies),
+                        "reason": task.instruction,
+                    }
+                    results.append(blocked_result)
+                    result_by_task[task.id] = blocked_result
+                    trace("Agent delegation", task.id, "A prerequisite did not complete.", "M4 marked this task blocked and did not execute its capability.", dependencies=missing_dependencies)
+                    continue
+
+                template = next((cap for cap in self.registry.list_all_capabilities() if cap.id == task.capability_id), None)
                 if template is None or template.status != "active":
-                    raise BrainError(f"Brain selected unavailable capability: {step['capability_id']}")
-                capability_params: dict[str, Any] = {"llm_provider": self.brain.llm.provider, "llm_model": self.brain.model, "llm_timeout_seconds": self.timeout_seconds, "language": language, "timeout_seconds": self.timeout_seconds}
-                adapted_params, adaptation_record = self.adaptation.adapt_and_record(record_id=f"adapt_{len(self.experience.tasks) + len(results) + 1:05d}", base_capability_id=template.id, capability_params=capability_params, task_context={"target_language": language, "complex": len(code) > 4000}, target_code=current)
+                    raise BrainError(f"Brain selected unavailable capability: {task.capability_id}")
+                dependency_text = ""
+                if dependencies:
+                    dependency_text = "\\n\\nCOMPLETED DEPENDENCY RESULTS (use as evidence; do not invent findings):\\n" + json.dumps(dependencies, ensure_ascii=False, default=str)
+                task_request = task.instruction + dependency_text
+                capability_params: dict[str, Any] = {
+                    "llm_provider": self.brain.llm.provider,
+                    "llm_model": self.brain.model,
+                    "llm_timeout_seconds": self.timeout_seconds,
+                    "language": language,
+                    "timeout_seconds": self.timeout_seconds,
+                }
+                adapted_params, adaptation_record = self.adaptation.adapt_and_record(
+                    record_id=f"adapt_{len(self.experience.tasks) + len(results) + 1:05d}",
+                    base_capability_id=template.id,
+                    capability_params=capability_params,
+                    task_context={"target_language": language, "complex": len(code) > 4000, "task_id": task.id},
+                    target_code=current,
+                )
                 capability_params.update(adapted_params)
-                trace("Layer 7 · Adaptation", "Adapt capability parameters", "The same capability may need different context for this request.", "Adaptation record derived from task and current code.", capability_id=template.id, adaptation=adaptation_record.to_dict())
-                result = load_entry_point(template)(CapabilityContext(code=current, language=language, file_path=filename, project_path="", parameters=capability_params, metadata={"request": request, "brain_reason": step.get("reason", ""), "conversation": history, "adaptation": adaptation_record.to_dict()}))
-                results.append({"id": template.id, "capability_id": template.id, "name": template.name, "status": "completed" if result.success else "failed", "summary": result.summary, "error": result.error, "reason": step.get("reason", ""), "adaptation": adaptation_record.to_dict()})
-                trace("Capability execution", template.name, "Apply only the capability selected by Brain.", "CapabilityContext isolated the current source and parameters.", capability_id=template.id, success=result.success, summary=result.summary)
-                if not result.success:
-                    break
-                if result.modified_code is not None:
+                trace(
+                    "Layer 7 · Adaptation",
+                    "Adapt capability parameters",
+                    "The same capability may need different context for this request.",
+                    "Adaptation record derived from task and current code.",
+                    capability_id=template.id,
+                    task_id=task.id,
+                    adaptation=adaptation_record.to_dict(),
+                )
+                result = load_entry_point(template)(
+                    CapabilityContext(
+                        code=current,
+                        language=language,
+                        file_path=filename,
+                        project_path="",
+                        parameters=capability_params,
+                        metadata={
+                            "request": task_request,
+                            "task_instruction": task.instruction,
+                            "task_id": task.id,
+                            "depends_on": list(task.depends_on),
+                            "dependency_results": dependencies,
+                            "brain_reason": task.instruction,
+                            "conversation": history,
+                            "adaptation": adaptation_record.to_dict(),
+                        },
+                    )
+                )
+                task_result = {
+                    "id": template.id,
+                    "task_id": task.id,
+                    "instruction": task.instruction,
+                    "depends_on": list(task.depends_on),
+                    "capability_id": template.id,
+                    "name": template.name,
+                    "status": "completed" if result.success else "failed",
+                    "summary": result.summary,
+                    "error": result.error,
+                    "reason": task.instruction,
+                    "adaptation": adaptation_record.to_dict(),
+                }
+                results.append(task_result)
+                result_by_task[task.id] = task_result
+                trace(
+                    "Capability execution",
+                    template.name,
+                    "Apply only the capability selected by the validated M3 plan.",
+                    "M4 invoked the registered capability with current source, task metadata and completed dependency outputs.",
+                    capability_id=template.id,
+                    task_id=task.id,
+                    success=result.success,
+                    summary=result.summary,
+                )
+                if result.success and result.modified_code is not None:
                     current = result.modified_code
 
             changed = current != original
