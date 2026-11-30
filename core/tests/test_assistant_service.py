@@ -33,8 +33,43 @@ def test_conversational_turn_uses_brain_and_persists_experience(tmp_path: Path):
     assert turn.success is True
     assert turn.steps[0]["capability_id"] == "CAP-004"
     assert turn.learning_context["experience_count"] == 0
+    assert turn.agent_run["status"] == "completed"
+    assert [agent["id"] for agent in turn.agent_run["agents"]] == ["M1", "M2", "M3", "M4", "M5", "M6"]
+    assert all(agent["status"] == "completed" for agent in turn.agent_run["agents"])
+    assert turn.as_dict()["agent_run"]["run_id"] == turn.agent_run["run_id"]
     saved = json.loads(experience.read_text(encoding="utf-8"))
     assert saved["tasks"][0]["user_request"] == "Please find the bug."
+
+
+
+def test_brain_planning_failure_is_recorded_by_agent_team(tmp_path: Path):
+    provider = FakeProvider({
+        "intent": "unsupported plan",
+        "reasoning": "The provider chose a missing capability.",
+        "steps": [{"capability_id": "CAP-999", "reason": "not registered"}],
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+    )
+
+    turn = service.run_turn(
+        request="Please find the bug.",
+        code="def add(a, b):\n    return a - b\n",
+        language="python",
+        filename="main.py",
+    )
+
+    assert turn.success is False
+    statuses = {agent["id"]: agent["status"] for agent in turn.agent_run["agents"]}
+    assert statuses["M3"] == "failed"
+    assert statuses["M4"] == "blocked"
+    assert statuses["M5"] == "blocked"
+    assert statuses["M6"] == "completed"
+    assert turn.agent_run["status"] == "completed_with_findings"
+
 
 
 def test_follow_up_turn_includes_previous_conversation(tmp_path: Path):
