@@ -26,6 +26,9 @@ def test_code_graph_indexes_symbols_imports_and_calls_incrementally(tmp_path):
     assert any(edge["type"] == "imports" for edge in data["edges"])
     assert any(edge["type"] == "calls" for edge in data["edges"])
 
+    unchanged = graph.refresh()
+    assert unchanged["changed_files"] == 0
+
     (project / "beta.py").write_text(
         "def parse_rows(source):\n    return source.splitlines()\n\ndef parse_json(source):\n    return source\n",
         encoding="utf-8",
