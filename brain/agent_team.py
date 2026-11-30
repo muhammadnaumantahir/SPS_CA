@@ -43,7 +43,7 @@ AGENT_SPECS: tuple[dict[str, Any], ...] = (
     {
         "id": "M5",
         "name": "Reviewer & Verifier",
-        "mission": "Review actual outcomes, expose failures and distinguish verification from unrun tests.",
+        "mission": "Review reported capability outcomes, expose failed or empty results and never claim unrun tests passed.",
         "depends_on": ["M4"],
     },
     {
