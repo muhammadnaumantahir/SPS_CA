@@ -262,10 +262,10 @@ class SpsAssistantService:
             self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} capability step(s), {sum(item['status'] == 'completed' for item in results)} completed and {sum(item['status'] == 'failed' for item in results)} failed.")
             self.agent_team.start_agent(agent_run_id, "M5")
             active_agent = "M5"
-            review_summary = "All reported capability outcomes are successful." if success else "Review found a failed capability outcome; the response must remain explicitly unsuccessful."
+            review_summary = "PASS: All reported capability outcomes are successful." if success else "FINDINGS: Review found a failed capability outcome; the response must remain explicitly unsuccessful."
             if changed and not current.strip():
                 success = False
-                review_summary = "Review rejected an empty modified source result."
+                review_summary = "FINDINGS: Review rejected an empty modified source result."
             self.agent_team.complete_agent(agent_run_id, "M5", review_summary)
             assistant_message = self._assistant_message(plan.intent, plan.reasoning, results, changed, current, language)
             updated_conversation = [*history, {"role": "user", "content": request}, {"role": "assistant", "content": assistant_message}]
