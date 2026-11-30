@@ -90,6 +90,7 @@ class ReminderStore:
             "status": "pending",
             "created_at": now,
             "updated_at": now,
+            "claimed_at": None,
             "notified_at": None,
             "completed_at": None,
         }
@@ -196,18 +197,54 @@ class ReminderStore:
                     break
                 if item.get("status") != "pending" or item.get("notified_at"):
                     continue
+                claimed_at = item.get("claimed_at")
+                if claimed_at:
+                    try:
+                        previous_claim = self._parse_due(str(claimed_at))
+                    except ReminderError:
+                        previous_claim = current - timedelta(minutes=5)
+                    if current - previous_claim < timedelta(minutes=5):
+                        continue
                 try:
                     due = self._parse_due(str(item.get("due_at", "")))
                 except ReminderError:
                     continue
                 if due > current:
                     continue
-                item["notified_at"] = current.isoformat()
+                item["claimed_at"] = current.isoformat()
                 item["updated_at"] = current.isoformat()
                 claimed.append(dict(item))
             if claimed:
                 self._save(data)
         return claimed
+
+    def acknowledge_notification(self, reminder_id: str) -> bool:
+        """Mark a reminder as notified only after the browser shows its notification."""
+        with self._lock:
+            data = self._load()
+            item = next((row for row in data["reminders"] if row.get("id") == reminder_id), None)
+            if item is None or item.get("status") != "pending":
+                return False
+            if not item.get("notified_at"):
+                now = self._now()
+                item["notified_at"] = now
+                item["claimed_at"] = None
+                item["updated_at"] = now
+                self._save(data)
+            return True
+
+    def release_notification_claim(self, reminder_id: str) -> bool:
+        """Release a failed browser notification so a later poll can retry it."""
+        with self._lock:
+            data = self._load()
+            item = next((row for row in data["reminders"] if row.get("id") == reminder_id), None)
+            if item is None or item.get("status") != "pending" or item.get("notified_at"):
+                return False
+            if item.get("claimed_at"):
+                item["claimed_at"] = None
+                item["updated_at"] = self._now()
+                self._save(data)
+            return True
 
     def complete(self, reminder_id: str) -> bool:
         with self._lock:
