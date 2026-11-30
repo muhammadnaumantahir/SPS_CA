@@ -322,6 +322,10 @@ class MiaAgentTeam:
                 raise AgentTeamError(f"M4 does not own task {task_id}.")
             if self._agent(run, "M4").get("status") != "running":
                 raise AgentTeamError("M4 must be running to transition its subtasks.")
+            if transition == "block" and task.get("status") == "blocked":
+                return run
+            if transition == "fail" and task.get("status") == "failed":
+                return run
 
             if transition == "start":
                 if task["status"] != "pending":
