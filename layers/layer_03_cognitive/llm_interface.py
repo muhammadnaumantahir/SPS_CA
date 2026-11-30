@@ -65,12 +65,13 @@ class LLMInterface:
         instruction: str,
         model: str = "",
         temperature: float = 0.2,
+        system_prompt: Optional[str] = None,
     ) -> str:
         """Send code + an instruction to the LLM and return the raw text response."""
         prompt = f"{instruction}\n\n```\n{code}\n```"
         request = LLMRequest(
             prompt=prompt,
-            system=_SYSTEM_PROMPT,
+            system=system_prompt or _SYSTEM_PROMPT,
             model=model,
             temperature=temperature,
             timeout_seconds=self.timeout_seconds,
