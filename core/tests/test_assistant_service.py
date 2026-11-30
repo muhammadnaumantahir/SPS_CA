@@ -5,6 +5,7 @@ from pathlib import Path
 
 from models.base import LLMResponse
 from core.assistant_service import SpsAssistantService
+from memory.personal_memory import PersonalMemoryStore
 
 
 class FakeProvider:
@@ -70,6 +71,39 @@ def test_brain_planning_failure_is_recorded_by_agent_team(tmp_path: Path):
     assert statuses["M6"] == "completed"
     assert turn.agent_run["status"] == "completed_with_findings"
 
+
+
+
+def test_user_approved_personal_memory_is_loaded_by_context_agent(tmp_path: Path):
+    memories = PersonalMemoryStore(tmp_path / "personal_memories.json")
+    memories.add(
+        "Prefer free local Ollama models for Mia development.",
+        category="preference",
+        tags=["local", "ollama", "mia"],
+    )
+    provider = FakeProvider({
+        "intent": "inspect the bug in the local model setup",
+        "reasoning": "The request asks for bug diagnosis.",
+        "steps": [{"capability_id": "CAP-004", "reason": "bug diagnosis requested"}],
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+        personal_memory_store=memories,
+    )
+
+    turn = service.run_turn(
+        request="Please find the bug in the local Ollama model setup for Mia.",
+        code="def connect():\\n    return None\\n",
+        language="python",
+        filename="main.py",
+    )
+
+    m2 = next(agent for agent in turn.agent_run["agents"] if agent["id"] == "M2")
+    assert "1 saved personal memories" in m2["output"]
+    assert turn.learning_context["personal_memory_matches"] == 1
 
 
 def test_follow_up_turn_includes_previous_conversation(tmp_path: Path):
