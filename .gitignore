@@ -38,6 +38,7 @@ coverage.xml
 .pytest_cache/
 
 # Runtime/database/logs
+/runtime/
 db.sqlite3
 db.sqlite3-journal
 
