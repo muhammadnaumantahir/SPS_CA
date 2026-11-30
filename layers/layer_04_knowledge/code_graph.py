@@ -255,20 +255,28 @@ class CodeKnowledgeGraph:
             removed = 0
             for path in current_paths:
                 try:
-                    source_bytes = path.read_bytes()
+                    file_stat = path.stat()
                 except OSError:
                     continue
                 relative = path.relative_to(self.root).as_posix()
                 current.add(relative)
-                digest = hashlib.sha256(source_bytes).hexdigest()
                 previous = known.get(relative, {})
+                if previous.get("size") == file_stat.st_size and previous.get("mtime_ns") == file_stat.st_mtime_ns:
+                    continue
+                try:
+                    source_bytes = path.read_bytes()
+                except OSError:
+                    continue
+                digest = hashlib.sha256(source_bytes).hexdigest()
                 if previous.get("sha256") == digest:
+                    previous["mtime_ns"] = file_stat.st_mtime_ns
                     continue
                 source = source_bytes.decode("utf-8", errors="replace")
                 parsed = self._parse(path, source)
                 known[relative] = {
                     "sha256": digest,
                     "size": len(source_bytes),
+                    "mtime_ns": file_stat.st_mtime_ns,
                     "language": parsed["language"],
                     "symbols": parsed["symbols"],
                     "imports": parsed["imports"],
@@ -276,9 +284,12 @@ class CodeKnowledgeGraph:
                     "indexed_at": datetime.now(timezone.utc).isoformat(),
                 }
                 changed += 1
-            for obsolete in set(known) - current:
-                del known[obsolete]
-                removed += 1
+            # When the scan hits its configured cap, avoid deleting entries
+            # that may simply be beyond the current traversal window.
+            if len(current_paths) < self.max_files:
+                for obsolete in set(known) - current:
+                    del known[obsolete]
+                    removed += 1
             nodes, edges = self._build_graph(known)
             data.update({
                 "schema_version": self.SCHEMA_VERSION,
