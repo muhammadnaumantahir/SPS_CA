@@ -1,9 +1,15 @@
+import pytest
+
+from brain.ai_evolution import AIEvolutionEngine
 from brain.evolution_designer import AICapabilityDesigner
 
 
 def test_ai_capability_design_requires_runtime_contract():
     valid = """
 from capabilities.base import CapabilityContext, CapabilityResult
+
+SUPPORTED_LANGUAGES = ["python"]
+TRIGGER_PATTERN = "example_gap"
 
 
 def run(context: CapabilityContext) -> CapabilityResult:
