@@ -1,0 +1,255 @@
+"""Six-role agent-team orchestration for Mia.
+
+The team is a governed task workflow, not six unconstrained model loops. Each
+specialist has an explicit owner, dependency, lifecycle state and auditable
+result. Model reasoning and capability execution remain behind the existing
+Brain and SPS layer boundaries.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+AGENT_SPECS: tuple[dict[str, Any], ...] = (
+    {
+        "id": "M1",
+        "name": "Coordinator",
+        "mission": "Own the user objective, create the shared run and keep task ownership explicit.",
+        "depends_on": [],
+    },
+    {
+        "id": "M2",
+        "name": "Memory & Context",
+        "mission": "Assemble current conversation, relevant memories, code knowledge and prior experience.",
+        "depends_on": ["M1"],
+    },
+    {
+        "id": "M3",
+        "name": "Planner",
+        "mission": "Use the Brain to decompose the objective into ordered, dependency-aware work.",
+        "depends_on": ["M2"],
+    },
+    {
+        "id": "M4",
+        "name": "Builder & Executor",
+        "mission": "Delegate work to registered capabilities through existing SPS execution boundaries.",
+        "depends_on": ["M3"],
+    },
+    {
+        "id": "M5",
+        "name": "Reviewer & Verifier",
+        "mission": "Review actual outcomes, expose failures and distinguish verification from unrun tests.",
+        "depends_on": ["M4"],
+    },
+    {
+        "id": "M6",
+        "name": "Learning & Reflection",
+        "mission": "Record outcomes and lessons for future runs without self-approving risky changes.",
+        "depends_on": [],
+        "finalizer": True,
+    },
+)
+
+_TERMINAL = {"completed", "failed", "blocked"}
+
+
+class AgentTeamError(RuntimeError):
+    """Raised when an agent lifecycle transition violates ownership or order."""
+
+
+class MiaAgentTeam:
+    """Persistent task board and lifecycle coordinator for the M1–M6 team."""
+
+    SCHEMA_VERSION = 1
+
+    def __init__(self, path: str | Path = "runtime/agent_runs.json", *, max_runs: int = 50) -> None:
+        self.path = Path(path)
+        self.max_runs = max(1, int(max_runs))
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def definitions() -> list[dict[str, Any]]:
+        return [dict(spec) for spec in AGENT_SPECS]
+
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    def _load(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {"schema_version": self.SCHEMA_VERSION, "runs": []}
+        if not isinstance(data, dict) or not isinstance(data.get("runs"), list):
+            return {"schema_version": self.SCHEMA_VERSION, "runs": []}
+        return data
+
+    def _save(self, data: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False, default=str) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(self.path)
+
+    def create_run(self, goal: str) -> dict[str, Any]:
+        goal = str(goal or "").strip()
+        if not goal:
+            raise ValueError("Agent-team goal must not be empty.")
+        now = self._now()
+        run = {
+            "run_id": uuid.uuid4().hex,
+            "goal": goal[:500],
+            "status": "running",
+            "created_at": now,
+            "updated_at": now,
+            "version": 1,
+            "agents": [
+                {
+                    **spec,
+                    "status": "pending",
+                    "assigned_to": spec["id"],
+                    "started_at": None,
+                    "completed_at": None,
+                    "output": None,
+                    "error": None,
+                }
+                for spec in AGENT_SPECS
+            ],
+        }
+        with self._lock:
+            data = self._load()
+            data["schema_version"] = self.SCHEMA_VERSION
+            data["runs"].append(run)
+            data["runs"] = data["runs"][-self.max_runs :]
+            self._save(data)
+        return run
+
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            for run in reversed(self._load()["runs"]):
+                if run.get("run_id") == run_id:
+                    return run
+        return None
+
+    def list_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        limit = min(max(int(limit), 0), 100)
+        with self._lock:
+            runs = self._load()["runs"]
+            return list(reversed(runs[-limit:])) if limit else []
+
+    @staticmethod
+    def _agent(run: dict[str, Any], agent_id: str) -> dict[str, Any]:
+        for task in run.get("agents", []):
+            if task.get("id") == agent_id:
+                return task
+        raise AgentTeamError(f"Unknown agent: {agent_id}")
+
+    def _mutate(self, run_id: str, agent_id: str, transition: str, value: Any = None) -> dict[str, Any]:
+        with self._lock:
+            data = self._load()
+            run = next((item for item in reversed(data["runs"]) if item.get("run_id") == run_id), None)
+            if run is None:
+                raise AgentTeamError(f"Unknown agent run: {run_id}")
+            task = self._agent(run, agent_id)
+            now = self._now()
+
+            if task.get("assigned_to") != agent_id:
+                raise AgentTeamError(f"{agent_id} does not own its assigned task.")
+
+            if transition == "start":
+                if task["status"] == "running":
+                    return run
+                if task["status"] != "pending":
+                    raise AgentTeamError(f"{agent_id} cannot start from {task['status']}.")
+                if task.get("finalizer"):
+                    unfinished = [
+                        item["id"] for item in run["agents"]
+                        if item["id"] != agent_id and item["status"] not in _TERMINAL
+                    ]
+                    if unfinished:
+                        raise AgentTeamError("M6 can start only after all other agents reach a terminal state.")
+                else:
+                    for dependency in task.get("depends_on", []):
+                        dependency_task = self._agent(run, dependency)
+                        if dependency_task["status"] != "completed":
+                            raise AgentTeamError(
+                                f"{agent_id} is waiting for {dependency} (status: {dependency_task['status']})."
+                            )
+                task["status"] = "running"
+                task["started_at"] = now
+
+            elif transition == "complete":
+                if task["status"] != "running":
+                    raise AgentTeamError(f"{agent_id} cannot complete from {task['status']}.")
+                task["status"] = "completed"
+                task["completed_at"] = now
+                task["output"] = str(value or "")[:1200]
+
+            elif transition == "fail":
+                if task["status"] not in {"running", "pending"}:
+                    raise AgentTeamError(f"{agent_id} cannot fail from {task['status']}.")
+                task["status"] = "failed"
+                task["completed_at"] = now
+                task["error"] = str(value or "Agent failed.")[:1200]
+                self._block_dependents(run, agent_id, str(value or "Upstream agent failed."))
+
+            else:
+                raise AgentTeamError(f"Unsupported transition: {transition}")
+
+            run["updated_at"] = now
+            run["version"] = int(run.get("version", 0)) + 1
+            self._refresh_status(run)
+            self._save(data)
+            return run
+
+    @staticmethod
+    def _block_dependents(run: dict[str, Any], failed_agent_id: str, reason: str) -> None:
+        blocked = {failed_agent_id}
+        changed = True
+        while changed:
+            changed = False
+            for task in run["agents"]:
+                if task.get("finalizer") or task["status"] != "pending":
+                    continue
+                if any(dependency in blocked for dependency in task.get("depends_on", [])):
+                    task["status"] = "blocked"
+                    task["completed_at"] = MiaAgentTeam._now()
+                    task["error"] = reason[:1200]
+                    blocked.add(task["id"])
+                    changed = True
+
+    @staticmethod
+    def _refresh_status(run: dict[str, Any]) -> None:
+        statuses = [task["status"] for task in run["agents"]]
+        if all(status in _TERMINAL for status in statuses):
+            run["status"] = "completed" if all(status == "completed" for status in statuses) else "completed_with_findings"
+
+    def start_agent(self, run_id: str, agent_id: str) -> dict[str, Any]:
+        return self._mutate(run_id, agent_id, "start")
+
+    def complete_agent(self, run_id: str, agent_id: str, output: str = "") -> dict[str, Any]:
+        return self._mutate(run_id, agent_id, "complete", output)
+
+    def fail_agent(self, run_id: str, agent_id: str, error: str) -> dict[str, Any]:
+        return self._mutate(run_id, agent_id, "fail", error)
+
+    def finish_run(self, run_id: str) -> dict[str, Any]:
+        with self._lock:
+            data = self._load()
+            run = next((item for item in reversed(data["runs"]) if item.get("run_id") == run_id), None)
+            if run is None:
+                raise AgentTeamError(f"Unknown agent run: {run_id}")
+            self._refresh_status(run)
+            run["updated_at"] = self._now()
+            self._save(data)
+            return run
+
+
+__all__ = ["AGENT_SPECS", "AgentTeamError", "MiaAgentTeam"]
