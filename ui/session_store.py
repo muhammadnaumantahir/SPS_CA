@@ -95,6 +95,8 @@ class SessionStore:
         import re
         stop = {"about", "after", "again", "also", "and", "are", "been", "before", "because", "could", "does", "from", "have", "into", "just", "make", "more", "need", "only", "please", "should", "some", "than", "that", "them", "then", "there", "these", "they", "this", "those", "want", "what", "when", "where", "which", "with", "would", "your", "you", "hai", "hain", "kar", "kro", "krna", "ka", "ki", "ko"}
         terms = {t for t in re.findall(r"[a-zA-Z0-9_]{3,}", (query or "").lower()) if t not in stop}
+        limit = min(max(int(limit), 0), 10)
+        max_chars = min(max(int(max_chars), 100), 3000)
         if not terms or limit <= 0:
             return []
         ranked = []
@@ -108,11 +110,14 @@ class SessionStore:
                 content = str(message.get("content", "")).strip()
                 if not content:
                     continue
-                haystack = (title + " " + content).lower()
-                found = {term for term in terms if term in haystack}
+                title_terms = set(re.findall(r"[a-zA-Z0-9_]{3,}", title.lower()))
+                content_terms = set(re.findall(r"[a-zA-Z0-9_]{3,}", content.lower()))
+                found = terms.intersection(title_terms | content_terms)
                 if not found:
                     continue
                 score = len(found) / len(terms) + (0.15 if message.get("role") == "user" else 0.0)
+                if terms.intersection(title_terms):
+                    score += 0.1
                 ranked.append((score, str(session.get("updated_at", "")), {"session_id": sid, "title": title or "Previous conversation", "role": str(message.get("role", "unknown")), "content": content[:max_chars], "message_index": index, "updated_at": session.get("updated_at", ""), "score": round(score, 4)}))
         ranked.sort(key=lambda row: (row[0], row[1]), reverse=True)
         results = []
