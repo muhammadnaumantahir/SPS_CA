@@ -205,3 +205,18 @@ def test_reminder_notifications_are_acknowledged_and_failed_claims_released():
     assert "def acknowledge_notification(" in store
     assert "def release_notification_claim(" in store
 
+def test_agents_dashboard_renders_persisted_m4_subtasks():
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    agent_team = Path("brain/agent_team.py").read_text(encoding="utf-8")
+    assistant = Path("core/assistant_service.py").read_text(encoding="utf-8")
+
+    assert 'const subTasks=latest?.tasks||[]' in js
+    assert 'id="agentTaskBoard"' in html
+    assert "agent_task_plan" in assistant
+    assert "self.agent_team.record_task_plan(agent_run_id, planned_tasks)" in assistant
+    assert "def start_task(" in agent_team
+    assert "def complete_task(" in agent_team
+    assert "def fail_task(" in agent_team
+    assert "def block_task(" in agent_team
+
