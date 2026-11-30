@@ -151,3 +151,103 @@ def test_recover_interrupted_m6_finalization_marks_findings(tmp_path):
     assert recovered["agents"][-1]["output"].startswith("FINDINGS:")
     assert recovered["status"] == "completed_with_findings"
 
+def _prepare_m4(team: MiaAgentTeam, run_id: str, tasks: list[dict]) -> None:
+    for agent_id in ("M1", "M2", "M3"):
+        _finish(team, run_id, agent_id)
+    team.record_task_plan(run_id, tasks)
+    team.start_agent(run_id, "M4")
+
+
+def test_m4_subtasks_persist_dependencies_findings_and_results(tmp_path):
+    path = tmp_path / "agent_runs.json"
+    team = MiaAgentTeam(path)
+    run = team.create_run("Analyze then fix a parser defect")
+    tasks = [
+        {
+            "task_id": "task_001",
+            "capability_id": "CAP-003",
+            "instruction": "Diagnose the parser defect.",
+            "depends_on": [],
+        },
+        {
+            "task_id": "task_002",
+            "capability_id": "CAP-005",
+            "instruction": "Fix the diagnosed defect.",
+            "depends_on": ["task_001"],
+        },
+    ]
+    _prepare_m4(team, run["run_id"], tasks)
+
+    try:
+        team.start_task(run["run_id"], "task_002")
+        assert False, "dependent task must wait for task_001"
+    except AgentTeamError as exc:
+        assert "waiting for dependencies" in str(exc)
+
+    team.start_task(run["run_id"], "task_001")
+    team.complete_task(
+        run["run_id"],
+        "task_001",
+        summary="Found an incorrect comparison.",
+        findings=[{"issue": "wrong comparison"}],
+    )
+    team.start_task(run["run_id"], "task_002")
+    team.complete_task(run["run_id"], "task_002", summary="Corrected the comparison.")
+
+    stored = MiaAgentTeam(path).get_run(run["run_id"])
+    assert stored is not None
+    assert [item["status"] for item in stored["tasks"]] == ["completed", "completed"]
+    assert stored["tasks"][0]["findings"][0]["issue"] == "wrong comparison"
+    assert stored["tasks"][1]["depends_on"] == ["task_001"]
+
+
+def test_failed_m4_subtask_blocks_only_its_dependents(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("Fix a defect and independently inspect another module")
+    tasks = [
+        {"task_id": "task_001", "capability_id": "CAP-004", "instruction": "Diagnose the defect.", "depends_on": []},
+        {"task_id": "task_002", "capability_id": "CAP-005", "instruction": "Fix the defect.", "depends_on": ["task_001"]},
+        {"task_id": "task_003", "capability_id": "CAP-003", "instruction": "Inspect a separate module.", "depends_on": []},
+    ]
+    _prepare_m4(team, run["run_id"], tasks)
+    team.start_task(run["run_id"], "task_001")
+    team.fail_task(run["run_id"], "task_001", "Diagnosis capability failed.")
+
+    current = team.get_run(run["run_id"])
+    assert current is not None
+    statuses = {item["task_id"]: item["status"] for item in current["tasks"]}
+    assert statuses == {"task_001": "failed", "task_002": "blocked", "task_003": "pending"}
+
+    team.start_task(run["run_id"], "task_003")
+    team.complete_task(run["run_id"], "task_003", summary="Independent inspection completed.")
+    current = team.get_run(run["run_id"])
+    assert {item["task_id"]: item["status"] for item in current["tasks"]} == {
+        "task_001": "failed",
+        "task_002": "blocked",
+        "task_003": "completed",
+    }
+
+
+def test_restart_recovery_closes_running_m4_subtasks(tmp_path):
+    path = tmp_path / "agent_runs.json"
+    team = MiaAgentTeam(path)
+    run = team.create_run("Recover interrupted compound work")
+    tasks = [
+        {"task_id": "task_001", "capability_id": "CAP-003", "instruction": "Analyze the issue.", "depends_on": []},
+        {"task_id": "task_002", "capability_id": "CAP-005", "instruction": "Fix the issue.", "depends_on": ["task_001"]},
+    ]
+    _prepare_m4(team, run["run_id"], tasks)
+    team.start_task(run["run_id"], "task_001")
+
+    recovered_store = MiaAgentTeam(path)
+    recovery = recovered_store.recover_interrupted_runs()
+    recovered = recovered_store.get_run(run["run_id"])
+
+    assert recovery["recovered_runs"] == 1
+    assert recovered is not None
+    assert [item["status"] for item in recovered["tasks"]] == ["failed", "blocked"]
+    assert "server restart" in recovered["tasks"][0]["error"]
+    assert recovered["agents"][3]["status"] == "failed"
+    assert recovered["agents"][4]["status"] == "blocked"
+    assert recovered["agents"][5]["status"] == "completed"
+
