@@ -160,3 +160,61 @@ def test_promote_candidate_rolls_back_when_governance_is_pending(tmp_path):
     assert module_dir.exists() is False
     assert registry.get_capability("CAP-011") is None
 
+def test_promote_candidate_rejects_existing_registry_id_without_overwriting_files(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    registry_path = tmp_path / "capabilities_registry.json"
+    manager = CapabilityRegistryManager(str(registry_path))
+    assert manager.register_from_dict({
+        "id": "CAP-011",
+        "name": "Existing capability",
+        "description": "Already registered.",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_011.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "status": "active",
+        "allowed_intents": ["bug_fixing"],
+        "forbidden_intents": ["test_generation"],
+        "intent_class": "bug_fixing",
+    })
+    candidate_dir = tmp_path / "generated" / "cap_011"
+    candidate_dir.mkdir(parents=True)
+    marker = candidate_dir / "keep.txt"
+    marker.write_text("do not overwrite", encoding="utf-8")
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Duplicate Handler",
+        description="This ID is already active.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+    )
+
+    with pytest.raises(ValueError, match="already registered"):
+        engine.promote_candidate(plan, _candidate(plan), project_root=str(tmp_path))
+
+    assert marker.read_text(encoding="utf-8") == "do not overwrite"
+
+
+def test_promote_candidate_rejects_empty_or_conflicting_intent_policy_before_writing(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Invalid Policy Handler",
+        description="Invalid allow list must not be promoted.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+    )
+    files = _candidate(plan)
+    files.metadata["allowed_intents"] = []
+    with pytest.raises(ValueError, match="non-empty"):
+        engine.promote_candidate(plan, files, project_root=str(tmp_path))
+    assert (tmp_path / "generated" / "cap_011").exists() is False
+
+    files = _candidate(plan)
+    files.metadata["forbidden_intents"] = ["bug_fixing"]
+    with pytest.raises(ValueError, match="both allowed and forbidden"):
+        engine.promote_candidate(plan, files, project_root=str(tmp_path))
+    assert (tmp_path / "generated" / "cap_011").exists() is False
+
