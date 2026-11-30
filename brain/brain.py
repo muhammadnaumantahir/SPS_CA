@@ -215,14 +215,20 @@ class Brain:
             return False
         if Brain.infer_intent_class(request, code, file_path) != "unknown":
             return False
-        coding_or_project_terms = re.compile(
+        coding_targets = re.compile(
             r"\b(code|source|program|script|function|class|method|module|package|"
-            r"website|web\s+app|repository|repo|file|folder|project|bug|exception|"
-            r"stack\s*trace|pytest|unit\s+test|build|compile|debug|syntax|refactor|"
-            r"deploy|database\s+schema)\b",
+            r"website|web\s+app|application|app|repository|repo|file|folder|project|"
+            r"bug|exception|stack\s*trace|pytest|unit\s+test|syntax|database\s+schema)\b",
             re.IGNORECASE,
         )
-        return not bool(coding_or_project_terms.search(request or ""))
+        coding_actions = re.compile(
+            r"\b(create|build|write|generate|implement|modify|update|extend|replace|"
+            r"remove|add|delete|rename|move|debug|fix|repair|resolve|refactor|optimi[sz]e|"
+            r"compile|deploy|test|validate|inspect|diagnose|analyse|analyze|review|"
+            r"what\s+is\s+wrong|why\s+does|why\s+is)\b",
+            re.IGNORECASE,
+        )
+        return not (coding_targets.search(request or "") and coding_actions.search(request or ""))
 
     def respond(
         self,
