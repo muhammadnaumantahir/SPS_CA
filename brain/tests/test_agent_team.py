@@ -251,3 +251,20 @@ def test_restart_recovery_closes_running_m4_subtasks(tmp_path):
     assert recovered["agents"][4]["status"] == "blocked"
     assert recovered["agents"][5]["status"] == "completed"
 
+def test_task_dependent_blocking_is_idempotent(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("Check idempotent dependency blocking")
+    tasks = [
+        {"task_id": "task_001", "capability_id": "CAP-004", "instruction": "Diagnose.", "depends_on": []},
+        {"task_id": "task_002", "capability_id": "CAP-005", "instruction": "Fix.", "depends_on": ["task_001"]},
+    ]
+    _prepare_m4(team, run["run_id"], tasks)
+    team.start_task(run["run_id"], "task_001")
+    team.fail_task(run["run_id"], "task_001", "Diagnosis failed.")
+    repeated = team.block_task(run["run_id"], "task_002", "Uncompleted dependencies: task_001")
+
+    assert {item["task_id"]: item["status"] for item in repeated["tasks"]} == {
+        "task_001": "failed",
+        "task_002": "blocked",
+    }
+
