@@ -289,13 +289,24 @@ class SpsAssistantService:
             }
 
             if explicitly_saved_memory is not None or memory_save_error is not None or self.brain.is_general_conversation_request(request, code, filename):
-                response_text = self.brain.respond(
-                    request=request,
-                    conversation=history,
-                    knowledge_context=knowledge_context,
-                    experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
-                    memory_context=combined_memory_context,
-                )
+                if explicitly_saved_memory is not None:
+                    category = str(explicitly_saved_memory.get("category", "fact"))
+                    content = str(explicitly_saved_memory.get("content", ""))
+                    response_text = (
+                        f"I've saved your preference to Mia's personal memory: {content}"
+                        if category == "preference"
+                        else f"I've saved this as a {category} memory for future conversations: {content}"
+                    )
+                elif memory_save_error is not None:
+                    response_text = "I did not save that as a personal memory. " + memory_save_error
+                else:
+                    response_text = self.brain.respond(
+                        request=request,
+                        conversation=history,
+                        knowledge_context=knowledge_context,
+                        experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
+                        memory_context=combined_memory_context,
+                    )
                 if not response_text.strip():
                     raise BrainError("Mia produced an empty conversational response.")
                 self.agent_team.complete_agent(
