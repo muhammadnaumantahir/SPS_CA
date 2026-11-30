@@ -198,6 +198,12 @@ The web runtime maintains an incremental source index at `runtime/code_graph.jso
 
 The conversational M2 context agent refreshes the graph and supplies a small ranked set of relevant file/symbol matches to the Brain as Layer 4 Knowledge context. The **Code knowledge** view allows searching indexed paths and symbols. The API is `GET /api/knowledge?q=...`. This is a lightweight static index, not yet a full semantic/vector database, language-server-grade call graph or live IDE index.
 
+## Controlled Layer-8 capability evolution
+
+AI-designed capabilities are passed through the controlled Layer-8 promotion path. The Brain designer must produce a Python capability module with `run`, `SUPPORTED_LANGUAGES` and `TRIGGER_PATTERN`, plus a test module. Static AST checks reject selected dangerous imports, calls and file-write primitives before tests run. The test runner copies the repository to a disposable temporary directory and runs the candidate's pytest module with a 120-second timeout. After the test/coverage gate, Software DNA and Governance must approve the promotion before the capability is added through the canonical Layer-9 registry. Failed or unapproved candidates are rolled back.
+
+**Validation limit:** the temporary project copy protects the active checkout from ordinary test writes, but it is not an OS-level sandbox. It does not fully isolate network access, absolute-path access or every possible Python execution primitive. Do not treat generated-capability execution as safe against hostile code; true OS-level isolation remains open work.
+
 ## Local reminders
 
 Mia includes a local reminder queue stored at `runtime/reminders.json`. Reminders have timezone-aware due times, can be completed or deleted, and are claimed only once for browser notification delivery. The **Reminders** view uses the browser's local timezone and can request notification permission. The dashboard polls for due reminders while it is open; reminders remain stored if the browser is closed, but background notifications are not delivered until the dashboard is open again.
