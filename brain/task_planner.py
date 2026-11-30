@@ -46,11 +46,13 @@ Planning rules:
 1. For compound requests, create one task per distinct action. Example: "Analyze this function, then fix the bug" MUST become analysis first, then bug fixing.
 2. Preserve the user's ordering when the wording establishes ordering.
 3. A later task must depend on the earlier task when it needs that task's output.
-4. Each task gets exactly one capability ID from the supplied catalog.
-5. Do not invent capabilities. Do not create test tasks unless the user explicitly asks for tests.
-6. Do not collapse multiple requested actions into a single generic capability.
-7. A task instruction must tell the capability exactly what to do and may refer to dependency results.
-8. The Brain plans; capabilities execute. The Brain never directly edits source code.
+4. Each task gets exactly one capability ID from the supplied active catalog. Prefer canonical capabilities when eligible.
+5. A generated capability is eligible only when its allowed_intents explicitly includes the task intent and forbidden_intents does not include it.
+6. Never select an inactive, language-incompatible, or policy-forbidden capability. Do not invent capability IDs.
+7. Do not create test tasks unless the user explicitly asks for tests.
+8. Do not collapse multiple requested actions into a single generic capability.
+9. A task instruction must tell the capability exactly what to do and may refer to dependency results.
+10. The Brain plans; registered capabilities execute. The Brain never directly edits source code.
 """
 
 
