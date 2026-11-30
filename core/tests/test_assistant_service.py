@@ -84,7 +84,10 @@ def test_general_conversation_router_does_not_capture_coding_requests():
 
     assert Brain.is_general_conversation_request("Hello Mia")
     assert Brain.is_general_conversation_request("What can you help me with?")
+    assert Brain.is_general_conversation_request("Build me a daily routine")
+    assert Brain.is_general_conversation_request("What is a website?")
     assert not Brain.is_general_conversation_request("Create a Python script")
+    assert not Brain.is_general_conversation_request("Build a website")
     assert not Brain.is_general_conversation_request("Please fix this bug")
     assert not Brain.is_general_conversation_request("What is wrong with this code?")
 
