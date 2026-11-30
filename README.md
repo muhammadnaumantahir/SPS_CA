@@ -104,7 +104,7 @@ The ten canonical capability IDs are:
 
 Retired legacy implementations that remain useful for historical compatibility use semantic folder names rather than colliding numeric capability prefixes. Retired metadata is ignored by seed discovery.
 
-Generated capabilities belong under `capabilities/generated/` and are registered only through the capability registry after verification and governance checks.
+Generated capabilities belong under `capabilities/generated/` and are registered only through the capability registry after verification and governance checks. Layer 8 stores an explicit `allowed_intents` list and `forbidden_intents` list in each generated capability's metadata. M3 may reuse a generated capability only when the current task intent is explicitly allowed and not forbidden; missing permission metadata never grants general-purpose access.
 
 ## Runtime lifecycle
 
