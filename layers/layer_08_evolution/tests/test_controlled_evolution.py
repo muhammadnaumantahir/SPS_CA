@@ -226,10 +226,14 @@ def test_promote_candidate_rejects_source_language_metadata_mismatch(tmp_path):
         name="Java-labelled Python Handler",
         description="The module only supports Python.",
         entry_point="capabilities.generated.cap_011.capability.run",
-        supported_languages=["java"],
+        supported_languages=["python"],
         trigger_pattern="example_gap",
     )
     files = _candidate(plan)
+    files.capability_code = files.capability_code.replace(
+        "SUPPORTED_LANGUAGES = ['python']",
+        "SUPPORTED_LANGUAGES = ['java']",
+    )
 
     with pytest.raises(ValueError, match="SUPPORTED_LANGUAGES must match"):
         engine.promote_candidate(plan, files, project_root=str(tmp_path))
