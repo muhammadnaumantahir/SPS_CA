@@ -195,8 +195,15 @@ class CodeKnowledgeGraph:
         extensions = (".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".java", ".go", ".cs")
         if value.startswith(("./", "../")):
             value = posixpath.normpath(posixpath.join(posixpath.dirname(from_path), value))
+        elif value.startswith("."):
+            level = len(value) - len(value.lstrip("."))
+            module_name = value[level:].replace(".", "/")
+            base = posixpath.dirname(from_path)
+            for _ in range(max(level - 1, 0)):
+                base = posixpath.dirname(base)
+            value = posixpath.normpath(posixpath.join(base, module_name or "."))
         elif not any(value.endswith(ext) for ext in extensions):
-            value = value.lstrip(".").replace(".", "/")
+            value = value.replace(".", "/")
         if not value or value == ".." or value.startswith("../"):
             return []
         if any(value.endswith(ext) for ext in extensions):
