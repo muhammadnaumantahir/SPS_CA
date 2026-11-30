@@ -113,7 +113,7 @@ Contract:
         }
         if not {"SUPPORTED_LANGUAGES", "TRIGGER_PATTERN"}.issubset(assignments):
             raise ValueError("candidate missing required capability constants")
-        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes", "importlib", "runpy", "multiprocessing", "threading", "asyncio", "concurrent", "http", "ssl", "ftplib", "smtplib", "telnetlib", "webbrowser", "httpx", "aiohttp", "websockets", "pickle", "marshal", "pkgutil", "zipimport", "os", "sys", "pathlib"}
         blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import) and any(alias.name.split(".", 1)[0] in blocked_modules for alias in node.names):
@@ -134,7 +134,7 @@ Contract:
         if not str(source or "").strip():
             raise ValueError("candidate tests must not be empty")
         tree = ast.parse(source)
-        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes", "importlib", "runpy", "multiprocessing", "threading", "asyncio", "concurrent", "http", "ssl", "ftplib", "smtplib", "telnetlib", "webbrowser", "httpx", "aiohttp", "websockets", "pickle", "marshal", "pkgutil", "zipimport", "os", "sys", "pathlib"}
         blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import) and any(alias.name.split(".", 1)[0] in blocked_modules for alias in node.names):
