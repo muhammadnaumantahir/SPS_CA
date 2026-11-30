@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 from layers.layer_05_experience.experience_log import ExperienceLog
@@ -110,4 +111,65 @@ def test_gap_planner_uses_conservative_fallback_for_unknown_request(tmp_path: Pa
 
     assert plan.provenance["allowed_intents"] == ["code_modification"]
     assert plan.provenance["forbidden_intents"] == ["test_generation"]
+
+def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: Path, monkeypatch):
+    project = tmp_path / "project"
+    generated = project / "capabilities" / "generated" / "cap_011"
+    generated.mkdir(parents=True)
+    (project / "capabilities" / "__init__.py").write_text("", encoding="utf-8")
+    (project / "capabilities" / "base.py").write_text("# test fixture\n", encoding="utf-8")
+    (generated / "__init__.py").write_text("", encoding="utf-8")
+    (generated / "capability.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (generated / "tests.py").write_text("def test_candidate():\n    assert True\n", encoding="utf-8")
+
+    observed = {}
+
+    def fake_run(command, *, cwd, capture_output, text, timeout, env, check):
+        cwd_path = Path(cwd)
+        candidate_tests = Path(command[3])
+        observed["cwd"] = cwd_path
+        observed["tests"] = candidate_tests
+        observed["timeout"] = timeout
+        observed["repo_root"] = Path(env["SPS_CA_REPO_ROOT"])
+        assert cwd_path != project
+        assert cwd_path.is_relative_to(tmp_path)
+        assert candidate_tests.is_relative_to(cwd_path)
+        assert candidate_tests.is_file()
+        assert (cwd_path / "capabilities" / "generated" / "cap_011" / "capability.py").is_file()
+        return subprocess.CompletedProcess(command, 0, stdout="test_candidate PASSED\nTOTAL 90.0%", stderr="")
+
+    monkeypatch.setattr("layers.layer_08_evolution.evolution_engine.subprocess.run", fake_run)
+    engine = EvolutionEngine(
+        generated_dir=str(project / "capabilities" / "generated"),
+        seeds_dir=str(project / "capabilities" / "seeds"),
+        registry_path=str(project / "capabilities" / "registry.json"),
+    )
+
+    result = engine.test_capability("CAP-011", project_root=str(project))
+
+    assert result.passed is True
+    assert result.tests_run == 1
+    assert observed["timeout"] == 120
+    assert observed["repo_root"] == observed["cwd"]
+    assert (generated / "capability.py").read_text(encoding="utf-8") == "VALUE = 1\n"
+    assert "not an OS-level network/filesystem sandbox" in result.output
+
+
+def test_generated_capability_tests_reject_module_outside_project_root(tmp_path: Path):
+    project = tmp_path / "project"
+    external_generated = tmp_path / "external" / "cap_011"
+    external_generated.mkdir(parents=True)
+    (external_generated / "tests.py").write_text("def test_candidate():\n    assert True\n", encoding="utf-8")
+    engine = EvolutionEngine(
+        generated_dir=str(external_generated.parent),
+        seeds_dir=str(tmp_path / "seeds"),
+        registry_path=str(tmp_path / "registry.json"),
+    )
+
+    try:
+        engine.test_capability("CAP-011", project_root=str(project))
+    except Exception as exc:
+        assert "inside the project root" in str(exc)
+    else:
+        raise AssertionError("candidate outside project root should not be tested as isolated")
 
