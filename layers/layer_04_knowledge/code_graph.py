@@ -227,6 +227,8 @@ class CodeKnowledgeGraph:
                 "language": record.get("language", "unknown"),
             })
             for symbol in record.get("symbols", []):
+                if len(nodes) >= 50000:
+                    break
                 qualified = str(symbol.get("qualified_name") or symbol.get("name") or "")
                 symbol_id = f"symbol:{relative}::{qualified}"
                 nodes.append({
@@ -238,7 +240,8 @@ class CodeKnowledgeGraph:
                     "line": int(symbol.get("line", 0)),
                     "language": record.get("language", "unknown"),
                 })
-                edges.append({"source": module_id, "target": symbol_id, "type": "defines"})
+                if len(edges) < 100000:
+                    edges.append({"source": module_id, "target": symbol_id, "type": "defines"})
                 symbols_by_name.setdefault(str(symbol.get("name", "")), []).append(symbol_id)
 
         for relative, record in sorted(files.items()):
@@ -246,13 +249,16 @@ class CodeKnowledgeGraph:
             for import_name in record.get("imports", []):
                 for candidate in self._module_candidates(str(import_name), from_path=relative):
                     if candidate in module_ids:
-                        edges.append({"source": source_id, "target": module_ids[candidate], "type": "imports"})
+                        if len(edges) < 100000:
+                            edges.append({"source": source_id, "target": module_ids[candidate], "type": "imports"})
                         break
             for call_name in record.get("calls", []):
+                if len(edges) >= 100000:
+                    break
                 targets = symbols_by_name.get(str(call_name), [])
                 for target in targets[:3]:
-                    if target != source_id:
-                        edges.append({"source": source_id, "target": target, "type": "calls"})
+                    if target != source_id and len(edges) < 100000:
+                        edges.append({"source": source_id, "target": target, "type": "calls")}
         return nodes, edges
 
     def refresh(self) -> dict[str, Any]:
