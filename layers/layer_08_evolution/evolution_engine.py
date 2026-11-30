@@ -441,14 +441,16 @@ def {names[2]}():
                         f"Generated candidate tests were not present in the validation copy: {candidate_tests}"
                     )
 
-                env = os.environ.copy()
+                # Do not pass API keys, cloud credentials, private paths or
+                # arbitrary PYTHONPATH entries into generated test code.
+                env = {
+                    key: os.environ[key]
+                    for key in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC")
+                    if key in os.environ
+                }
                 env["SPS_CA_REPO_ROOT"] = str(sandbox_root)
-                existing_pythonpath = env.get("PYTHONPATH", "")
-                env["PYTHONPATH"] = (
-                    str(sandbox_root)
-                    if not existing_pythonpath
-                    else str(sandbox_root) + os.pathsep + existing_pythonpath
-                )
+                env["PYTHONPATH"] = str(sandbox_root)
+                env["PYTHONIOENCODING"] = "utf-8"
                 completed = subprocess.run(
                     [
                         sys.executable,
