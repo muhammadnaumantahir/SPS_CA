@@ -17,19 +17,24 @@ class CapabilityMetadata:
         extra = data.get("extra_metadata", {}) or {}
         generated = bool(data.get("generated", False))
         intent_class = str(data.get("intent_class", extra.get("intent_class", "unknown")) or "unknown")
-        allowed_intents = list(data.get("allowed_intents") or extra.get("allowed_intents") or [])
-        forbidden_intents = list(data.get("forbidden_intents") or extra.get("forbidden_intents") or [])
+        has_allowed_policy = "allowed_intents" in data or "allowed_intents" in extra
+        has_forbidden_policy = "forbidden_intents" in data or "forbidden_intents" in extra
+        allowed_source = data.get("allowed_intents") if "allowed_intents" in data else extra.get("allowed_intents")
+        forbidden_source = data.get("forbidden_intents") if "forbidden_intents" in data else extra.get("forbidden_intents")
+        allowed_intents = list(allowed_source or [])
+        forbidden_intents = list(forbidden_source or [])
 
         # Older generated-capability metadata predates explicit intent policy.
         # Migrate it conservatively: source-modification reuse only, never tests.
-        if generated and not allowed_intents:
+        # An explicitly empty list remains a deliberate deny-all policy.
+        if generated and not has_allowed_policy:
             supported = {
                 "code_generation", "code_modification", "analysis", "bug_diagnosis",
                 "bug_fixing", "refactoring", "test_generation", "documentation",
                 "validation", "project_operations",
             }
             allowed_intents = [intent_class if intent_class in supported else "code_modification"]
-        if generated and not forbidden_intents and "test_generation" not in allowed_intents:
+        if generated and not has_forbidden_policy and "test_generation" not in allowed_intents:
             forbidden_intents = ["test_generation"]
 
         return CapabilityMetadata(
