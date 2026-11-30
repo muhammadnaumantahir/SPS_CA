@@ -118,6 +118,24 @@ Contract:
         if any(token in source_lower for token in blocked):
             raise ValueError("candidate contains a blocked execution/network primitive")
 
+    @staticmethod
+    def _validate_candidate_tests(source: str) -> None:
+        if not str(source or "").strip():
+            raise ValueError("candidate tests must not be empty")
+        tree = ast.parse(source)
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import) and any(alias.name.split(".", 1)[0] in blocked_modules for alias in node.names):
+                raise ValueError("candidate tests import a blocked module")
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".", 1)[0] in blocked_modules:
+                raise ValueError("candidate tests import a blocked module")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in blocked_calls:
+                raise ValueError("candidate tests call a blocked primitive")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in blocked_calls:
+                raise ValueError("candidate tests call a blocked primitive")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in {"write_text", "write_bytes", "touch", "mkdir"}:
+                raise ValueError("candidate tests perform a blocked file write")
     def promote_candidate(
         self,
         plan: CapabilityPlan,
@@ -132,7 +150,7 @@ Contract:
         canonical Layer-9 capability registry.
         """
         self._validate_candidate_source(files.capability_code)
-        ast.parse(files.tests_code)
+        self._validate_candidate_tests(files.tests_code)
         if not files.metadata.get("generated") or not files.metadata.get("allowed_intents"):
             raise ValueError("Generated candidate metadata must declare allowed_intents.")
 
