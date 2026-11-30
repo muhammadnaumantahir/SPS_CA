@@ -7,6 +7,8 @@ import os
 import re
 import subprocess
 import sys
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -402,37 +404,90 @@ def {names[2]}():
         return module_dir
 
     def test_capability(self, capability_id: str, project_root: str = ".") -> TestRunResult:
-        module_dir = self.generated_dir / _module_name(capability_id)
-        tests_path = module_dir / "tests.py"
-        if not tests_path.exists():
-            raise EvolutionError(f"No generated tests found for {capability_id}: {tests_path}")
+        """Run candidate tests inside a disposable project copy with a strict timeout.
 
-        env = os.environ.copy()
-        env["SPS_CA_REPO_ROOT"] = str(Path(__file__).resolve().parents[2])
-        completed = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "pytest",
-                str(tests_path),
-                "-v",
-                f"--cov={module_dir}",
-                "--cov-report=term-missing",
-            ],
-            cwd=project_root,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            env=env,
+        This prevents candidate tests from mutating the active repository checkout.
+        It is not an OS-level sandbox: network access and absolute-path access are
+        not fully isolated, so callers must also apply static candidate checks.
+        """
+        source_root = Path(project_root).resolve()
+        source_module = (self.generated_dir / _module_name(capability_id)).resolve()
+        source_tests = source_module / "tests.py"
+        if not source_root.is_dir():
+            raise EvolutionError(f"Project root does not exist: {source_root}")
+        try:
+            relative_module = source_module.relative_to(source_root)
+        except ValueError as exc:
+            raise EvolutionError(
+                "Generated capability directory must be inside the project root "
+                "to run in a disposable project copy."
+            ) from exc
+        if not source_tests.is_file():
+            raise EvolutionError(f"No generated tests found for {capability_id}: {source_tests}")
+
+        ignore = shutil.ignore_patterns(
+            ".git", ".venv", "venv", "env", "node_modules", "__pycache__",
+            ".pytest_cache", ".mypy_cache", ".ruff_cache", ".coverage",
+            "runtime", "data", "dist", "build",
         )
-        output = completed.stdout + completed.stderr
-        return TestRunResult(
-            passed=completed.returncode == 0,
-            tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", output)),
-            tests_failed=len(re.findall(r"\bFAILED\b", output)),
-            coverage_percent=self._parse_coverage(output),
-            output=output,
-        )
+        try:
+            with tempfile.TemporaryDirectory(prefix="mia-layer8-validation-") as temporary:
+                sandbox_root = Path(temporary) / "project"
+                shutil.copytree(source_root, sandbox_root, ignore=ignore)
+                candidate_module = sandbox_root / relative_module
+                candidate_tests = candidate_module / "tests.py"
+                if not candidate_tests.is_file():
+                    raise EvolutionError(
+                        f"Generated candidate tests were not present in the validation copy: {candidate_tests}"
+                    )
+
+                env = os.environ.copy()
+                env["SPS_CA_REPO_ROOT"] = str(sandbox_root)
+                existing_pythonpath = env.get("PYTHONPATH", "")
+                env["PYTHONPATH"] = (
+                    str(sandbox_root)
+                    if not existing_pythonpath
+                    else str(sandbox_root) + os.pathsep + existing_pythonpath
+                )
+                completed = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "pytest",
+                        str(candidate_tests),
+                        "-v",
+                        f"--cov={candidate_module}",
+                        "--cov-report=term-missing",
+                    ],
+                    cwd=str(sandbox_root),
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                    env=env,
+                    check=False,
+                )
+                output = completed.stdout + completed.stderr
+                return TestRunResult(
+                    passed=completed.returncode == 0,
+                    tests_run=len(re.findall(r"\\bPASSED\\b|\\bFAILED\\b", output)),
+                    tests_failed=len(re.findall(r"\\bFAILED\\b", output)),
+                    coverage_percent=self._parse_coverage(output),
+                    output=(
+                        "Validation mode: disposable project copy; 120-second timeout; "
+                        "not an OS-level network/filesystem sandbox.\\n" + output
+                    ),
+                )
+        except subprocess.TimeoutExpired as exc:
+            output = (exc.stdout or "") + (exc.stderr or "")
+            return TestRunResult(
+                passed=False,
+                tests_run=len(re.findall(r"\\bPASSED\\b|\\bFAILED\\b", str(output))),
+                tests_failed=1,
+                coverage_percent=None,
+                output="Generated capability tests timed out after 120 seconds.\\n" + str(output),
+            )
+        except OSError as exc:
+            raise EvolutionError(f"Could not prepare temporary capability validation copy: {exc}") from exc
 
     @staticmethod
     def _parse_coverage(output: str) -> Optional[float]:
