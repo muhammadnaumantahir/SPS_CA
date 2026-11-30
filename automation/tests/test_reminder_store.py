@@ -109,3 +109,18 @@ def test_explicit_chat_reminder_does_not_guess_ambiguous_or_past_times(tmp_path)
             now=now,
         )
 
+def test_explicit_chat_reminder_accepts_action_before_day_phrase(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 11, 30, 20, 0, tzinfo=ZoneInfo("Asia/Karachi"))
+
+    reminder = store.create_from_explicit_chat_request(
+        "Remind me to review the build tomorrow at 9:30 AM.",
+        timezone_name="Asia/Karachi",
+        now=now,
+    )
+
+    assert reminder is not None
+    assert reminder["title"] == "review the build"
+    due_local = datetime.fromisoformat(reminder["due_at"]).astimezone(ZoneInfo("Asia/Karachi"))
+    assert due_local == datetime(2026, 12, 1, 9, 30, tzinfo=ZoneInfo("Asia/Karachi"))
+
