@@ -89,3 +89,47 @@ def test_negative_review_marks_run_completed_with_findings(tmp_path):
 
     assert team.finish_run(run_id)["status"] == "completed_with_findings"
 
+def test_recover_interrupted_run_blocks_unfinished_work_and_records_m6(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("Resume an interrupted task")
+    run_id = run["run_id"]
+
+    _finish(team, run_id, "M1")
+    _finish(team, run_id, "M2")
+    team.start_agent(run_id, "M3")
+
+    recovery = MiaAgentTeam(tmp_path / "agent_runs.json").recover_interrupted_runs()
+    recovered = MiaAgentTeam(tmp_path / "agent_runs.json").get_run(run_id)
+
+    assert recovery["recovered_runs"] == 1
+    assert recovery["failed_agents"] == 1
+    assert recovered is not None
+    statuses = {item["id"]: item["status"] for item in recovered["agents"]}
+    assert statuses["M3"] == "failed"
+    assert statuses["M4"] == "blocked"
+    assert statuses["M5"] == "blocked"
+    assert statuses["M6"] == "completed"
+    assert recovered["status"] == "completed_with_findings"
+    assert "not resumed automatically" in recovered["agents"][2]["error"]
+
+    again = team.recover_interrupted_runs()
+    assert again["recovered_runs"] == 0
+
+
+def test_recover_marks_unstarted_agents_blocked_after_restart(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("A task waiting in the queue")
+    _finish(team, run["run_id"], "M1")
+
+    result = team.recover_interrupted_runs()
+    recovered = team.get_run(run["run_id"])
+
+    assert result["recovered_runs"] == 1
+    assert result["failed_agents"] == 0
+    assert result["blocked_agents"] >= 1
+    assert recovered is not None
+    statuses = {item["id"]: item["status"] for item in recovered["agents"]}
+    assert statuses["M2"] == "blocked"
+    assert statuses["M6"] == "completed"
+    assert recovered["status"] == "completed_with_findings"
+
