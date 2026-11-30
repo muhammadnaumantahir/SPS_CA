@@ -55,7 +55,7 @@ class AICapabilityDesigner:
     @staticmethod
     def _validate_static_safety(source: str) -> None:
         tree = ast.parse(source)
-        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes", "importlib", "runpy", "multiprocessing", "threading", "asyncio", "concurrent", "http", "ssl", "ftplib", "smtplib", "telnetlib", "webbrowser", "httpx", "aiohttp", "websockets", "pickle", "marshal", "pkgutil", "zipimport", "os", "sys", "pathlib"}
         blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
