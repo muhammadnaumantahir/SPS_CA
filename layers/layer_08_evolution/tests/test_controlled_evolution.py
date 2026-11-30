@@ -128,6 +128,8 @@ def test_promote_candidate_registers_in_canonical_capability_registry(tmp_path):
 
     assert result["promoted"] is True
     assert result["registered"] is True
+    assert "disposable_project_copy_with_timeout" in result["validation_boundary"]
+    assert "not OS-level" in result["validation_boundary"]
     assert promoted is not None
     assert promoted.allowed_intents == ["bug_fixing"]
     assert promoted.forbidden_intents == ["test_generation"]
