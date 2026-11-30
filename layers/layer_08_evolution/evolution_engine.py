@@ -478,13 +478,18 @@ def {names[2]}():
                     ),
                 )
         except subprocess.TimeoutExpired as exc:
-            output = (exc.stdout or "") + (exc.stderr or "")
+            def _output_text(value: Any) -> str:
+                if isinstance(value, bytes):
+                    return value.decode("utf-8", errors="replace")
+                return str(value or "")
+
+            output = _output_text(exc.stdout) + _output_text(exc.stderr)
             return TestRunResult(
                 passed=False,
-                tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", str(output))),
+                tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", output)),
                 tests_failed=1,
                 coverage_percent=None,
-                output="Generated capability tests timed out after 120 seconds.\n" + str(output),
+                output="Generated capability tests timed out after 120 seconds.\n" + output,
             )
         except OSError as exc:
             raise EvolutionError(f"Could not prepare temporary capability validation copy: {exc}") from exc
