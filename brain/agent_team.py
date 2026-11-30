@@ -287,6 +287,10 @@ class MiaAgentTeam:
             run = next((item for item in reversed(data["runs"]) if item.get("run_id") == run_id), None)
             if run is None:
                 raise AgentTeamError(f"Unknown agent run: {run_id}")
+            m3 = self._agent(run, "M3")
+            m4 = self._agent(run, "M4")
+            if m3.get("status") != "completed" or m4.get("status") != "pending":
+                raise AgentTeamError("M3 must complete before its task plan is recorded and M4 starts.")
             if run.get("tasks"):
                 raise AgentTeamError("An M3 task plan has already been recorded for this run.")
             run["tasks"] = prepared
@@ -316,6 +320,8 @@ class MiaAgentTeam:
             now = self._now()
             if task.get("assigned_to") != "M4":
                 raise AgentTeamError(f"M4 does not own task {task_id}.")
+            if self._agent(run, "M4").get("status") != "running":
+                raise AgentTeamError("M4 must be running to transition its subtasks.")
 
             if transition == "start":
                 if task["status"] != "pending":
