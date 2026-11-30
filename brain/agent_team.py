@@ -231,7 +231,7 @@ class MiaAgentTeam:
         if all(status in _TERMINAL for status in statuses):
             failed_or_blocked = any(status != "completed" for status in statuses)
             negative_review = any(
-                task.get("id") == "M5" and str(task.get("output") or "").startswith("FINDINGS:")
+                task.get("id") in {"M5", "M6"} and str(task.get("output") or "").startswith("FINDINGS:")
                 for task in run["agents"]
             )
             run["status"] = "completed_with_findings" if failed_or_blocked or negative_review else "completed"
@@ -285,7 +285,7 @@ class MiaAgentTeam:
                     finalizer["status"] = "completed"
                     finalizer["started_at"] = finalizer.get("started_at") or now
                     finalizer["completed_at"] = now
-                    finalizer["output"] = "M6 recovered the interrupted run at startup. Incomplete agent work was not resumed; submit the objective again to retry."
+                    finalizer["output"] = "FINDINGS: M6 recovered the interrupted run at startup. Incomplete agent work was not resumed; submit the objective again to retry."
                     run_changed = True
 
                 if run_changed:
