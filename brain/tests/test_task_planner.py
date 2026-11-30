@@ -76,3 +76,58 @@ def test_validate_rejects_unbounded_task_plans_and_oversized_instructions():
     else:
         raise AssertionError("expected malformed task ID to be rejected")
 
+def test_generated_capability_requires_explicit_allowed_intent_metadata():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Fix the parser error.",
+            "intent_class": "bug_fixing",
+            "capability_id": "CAP-011",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-011": {
+            "id": "CAP-011",
+            "generated": True,
+            "allowed_intents": ["bug_fixing"],
+            "forbidden_intents": [],
+        }
+    }
+    tasks = BrainTaskPlanner._validate(
+        data,
+        allowed_ids={"CAP-011"},
+        capability_metadata=metadata,
+    )
+    assert tasks[0].capability_id == "CAP-011"
+
+
+def test_generated_capability_is_rejected_when_intent_is_forbidden():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Generate test cases.",
+            "intent_class": "test_generation",
+            "capability_id": "CAP-011",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-011": {
+            "id": "CAP-011",
+            "generated": True,
+            "allowed_intents": ["test_generation"],
+            "forbidden_intents": ["test_generation"],
+        }
+    }
+    try:
+        BrainTaskPlanner._validate(
+            data,
+            allowed_ids={"CAP-011"},
+            capability_metadata=metadata,
+        )
+    except ValueError as exc:
+        assert "not eligible" in str(exc)
+    else:
+        raise AssertionError("expected forbidden generated capability intent to be rejected")
+
