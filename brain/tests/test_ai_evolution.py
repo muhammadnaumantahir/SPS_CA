@@ -84,17 +84,23 @@ def test_ai_capability_design_rejects_reflective_builtin_access():
         AICapabilityDesigner._require_source(source)
 
 def test_ai_capability_design_rejects_builtin_module_and_reflection_attributes():
-    for unsafe_line, expected in [
-        ("import builtins", "blocked module"),
-        ("    return context.__class__.__base__.__subclasses__()", "reflective runtime access"),
-    ]:
-        source = chr(10).join([
-            "from capabilities.base import CapabilityContext, CapabilityResult",
-            unsafe_line,
-            "SUPPORTED_LANGUAGES = ['python']",
-            "TRIGGER_PATTERN = 'x'",
-            "def run(context: CapabilityContext) -> CapabilityResult:",
-            "    return CapabilityResult.ok(summary='x')" if unsafe_line == "import builtins" else "",
-        ])
-        with pytest.raises(ValueError, match=expected):
-            AICapabilityDesigner._require_source(source)
+    builtin_source = chr(10).join([
+        "from capabilities.base import CapabilityContext, CapabilityResult",
+        "import builtins",
+        "SUPPORTED_LANGUAGES = ['python']",
+        "TRIGGER_PATTERN = 'x'",
+        "def run(context: CapabilityContext) -> CapabilityResult:",
+        "    return CapabilityResult.ok(summary='x')",
+    ])
+    reflective_source = chr(10).join([
+        "from capabilities.base import CapabilityContext, CapabilityResult",
+        "SUPPORTED_LANGUAGES = ['python']",
+        "TRIGGER_PATTERN = 'x'",
+        "def run(context: CapabilityContext) -> CapabilityResult:",
+        "    return context.__class__.__base__.__subclasses__()",
+    ])
+
+    with pytest.raises(ValueError, match="blocked module"):
+        AICapabilityDesigner._require_source(builtin_source)
+    with pytest.raises(ValueError, match="reflective runtime access"):
+        AICapabilityDesigner._require_source(reflective_source)
