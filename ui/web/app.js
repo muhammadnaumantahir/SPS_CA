@@ -127,7 +127,8 @@ async function loadAgents(){
     const completed=(latest?.agents||[]).filter(agent=>agent.status==='completed').length;
     const failed=(latest?.agents||[]).filter(agent=>agent.status==='failed').length;
     const blocked=(latest?.agents||[]).filter(agent=>agent.status==='blocked').length;
-    $('agentOverview').innerHTML=[['Latest run',latest?latest.status.replaceAll('_',' '):'No runs'],['Agents completed',latest?completed+'/6':'0/6'],['Failed',failed],['Blocked',blocked]].map(item=>`<div class="stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('');
+    const recovered=data.startup_recovery?.recovered_runs||0;
+    $('agentOverview').innerHTML=[['Latest run',latest?latest.status.replaceAll('_',' '):'No runs'],['Agents completed',latest?completed+'/6':'0/6'],['Failed',failed],['Blocked',blocked],['Recovered at startup',recovered]].map(item=>`<div class="stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('');
     $('agentTeam').innerHTML=(data.agents||[]).map(spec=>{
       const task=states.get(spec.id);
       const status=task?.status||'idle';
