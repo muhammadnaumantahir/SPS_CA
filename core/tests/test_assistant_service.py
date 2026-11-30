@@ -47,6 +47,47 @@ def test_conversational_turn_uses_brain_and_persists_experience(tmp_path: Path):
 
 
 
+
+def test_general_conversation_uses_brain_without_selecting_a_code_capability(tmp_path: Path):
+    provider = FakeProvider({
+        "response": "Hello! I'm Mia, your local-first personal AI assistant. How can I help?",
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+    )
+    original_code = ""
+
+    turn = service.run_turn(
+        request="Hello Mia, who are you?",
+        code=original_code,
+        language="unknown",
+        filename="main.py",
+    )
+
+    assert turn.success is True
+    assert turn.intent == "general_conversation"
+    assert "I'm Mia" in turn.assistant_message
+    assert turn.output_code == original_code
+    assert turn.capability_results == []
+    assert turn.steps == []
+    assert turn.learning_context["conversation_mode"] == "general_assistant"
+    assert turn.agent_run["status"] == "completed"
+    assert [agent["status"] for agent in turn.agent_run["agents"]] == ["completed"] * 6
+    assert turn.conversation[-1]["role"] == "assistant"
+
+
+def test_general_conversation_router_does_not_capture_coding_requests():
+    from brain import Brain
+
+    assert Brain.is_general_conversation_request("Hello Mia")
+    assert Brain.is_general_conversation_request("What can you help me with?")
+    assert not Brain.is_general_conversation_request("Create a Python script")
+    assert not Brain.is_general_conversation_request("Please fix this bug")
+    assert not Brain.is_general_conversation_request("What is wrong with this code?")
+
 def test_m3_decomposes_compound_request_and_m4_passes_dependency_outputs(tmp_path: Path, monkeypatch):
     provider = FakeProvider({
         "intent_class": "mixed",
