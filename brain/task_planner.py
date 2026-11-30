@@ -222,7 +222,12 @@ class BrainTaskPlanner:
         try:
             raw = self.llm.query(code=code, instruction=prompt, model=self.model, temperature=0.0)
             data = self._parse(raw)
-            tasks = self._validate(data, allowed_ids=allowed)
+            metadata = {
+                str(item.get("id")): dict(item)
+                for item in capability_catalog
+                if isinstance(item, dict) and item.get("id")
+            }
+            tasks = self._validate(data, allowed_ids=allowed, capability_metadata=metadata)
         except (LLMQueryError, ValueError, TypeError) as exc:
             raise RuntimeError(f"Brain task planning failed: {exc}") from exc
         return BrainTaskPlan(
