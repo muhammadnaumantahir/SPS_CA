@@ -198,6 +198,23 @@ Contract:
         metadata_languages = {str(item).lower() for item in (metadata.get("supported_languages") or [])}
         if not planned_languages or planned_languages != metadata_languages:
             raise ValueError("Candidate supported_languages must match the Layer-8 plan.")
+        source_tree = ast.parse(files.capability_code)
+        source_constants = {
+            node.targets[0].id: node.value
+            for node in source_tree.body
+            if isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+        }
+        try:
+            source_languages = {
+                str(item).lower()
+                for item in ast.literal_eval(source_constants["SUPPORTED_LANGUAGES"])
+            }
+        except (KeyError, TypeError, ValueError, SyntaxError) as exc:
+            raise ValueError("Candidate SUPPORTED_LANGUAGES must be a literal language list.") from exc
+        if source_languages != planned_languages:
+            raise ValueError("Capability module SUPPORTED_LANGUAGES must match its plan and registry metadata.")
 
         registry = CapabilityRegistryManager(str(self.registry_path))
         if registry.get_capability(plan.capability_id) is not None:
