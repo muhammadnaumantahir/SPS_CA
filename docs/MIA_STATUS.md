@@ -1,0 +1,88 @@
+# Mia Development Status
+
+**Repository:** `muhammadnaumantahir/SPS_CA`  
+**Required branch:** `main`  
+**Updated:** 2026-11-30
+
+Mia is the personal-assistant product built on the existing ten-layer Self-Programming Software (SPS) architecture. This status tracks implementation separately from runtime verification. A feature is not considered runtime-verified merely because its source and tests have been committed.
+
+## Implemented foundations
+
+| Area | Implementation | Verification |
+|---|---|---|
+| Ten-layer SPS architecture | Existing canonical architecture and layer manifest retained | Existing repository tests; this work did not execute the full suite |
+| Replaceable Brain / Ollama | Provider-neutral Brain and local Ollama default retained | Runtime model availability not checked in this session |
+| Persistent chat sessions | JSON-backed session store | Runtime verification pending |
+| Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
+| Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
+| M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states and M6 finalization | Lifecycle and service integration tests added; execution pending |
+| M3 task planning | Dependency-aware multi-task plan validated against registered canonical capabilities | Existing and new task-planner tests; execution pending |
+| M4 task execution | Ordered capability delegation; passes completed dependency results and blocks dependents of failed tasks | Compound-task integration test added; execution pending |
+| M5 result review | Reviews task outcomes and checks changed Python output with `ast.parse`; does not claim external tests were run | Syntax-review test added; execution pending |
+| Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
+| Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
+| Agent dashboard | Recent M1–M6 run history and role/task statuses | Browser/API check pending |
+| Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
+| Saved Memory dashboard | Save, search, inspect and delete personal memories | Browser/API check pending |
+
+## M1–M6 responsibilities
+
+| Agent | Responsibility | Current boundary |
+|---|---|---|
+| M1 Coordinator | Accepts the objective and checks Software DNA | In-process lifecycle role |
+| M2 Memory & Context | Combines chat recall, saved memories, Layer 4 graph results and experience | Local bounded retrieval |
+| M3 Planner | Produces a validated ordered task/dependency graph | Uses the replaceable local/remote provider configured for Brain |
+| M4 Builder & Executor | Invokes registered capabilities and forwards dependency outputs | Sequential capability execution through SPS |
+| M5 Reviewer & Verifier | Reviews task status and checks changed Python source syntax | No project-wide test suite is run by chat |
+| M6 Learning & Reflection | Stores the run outcome after all other roles are terminal | Local JSON persistence |
+
+This is a coordinated in-process agent team. It is not yet six independently hosted model processes or a parallel distributed worker cluster.
+
+## Remaining development
+
+These areas must remain open until their implementation and evidence are available:
+
+1. Rich semantic memory (embeddings/vector retrieval, user identity model, memory consolidation and confidence/expiry controls).
+2. Independent and parallel M1–M6 workers, queued task leases, resumable runs, retries and recovery after process restart.
+3. Stronger repository graph support (more language parsers, symbol resolution, call-site accuracy, cross-project indexing and incremental watch mode).
+4. Autonomous exploration, curiosity, scheduled research and proactive suggestions with user-configurable permissions and quiet hours.
+5. Fully local/offline speech-to-text and text-to-speech, wake-word detection and interruption handling.
+6. Safe computer control with an explicit allowlist, preview/approval gates, audit trail and rollback.
+7. Advanced visual/3D assistant interface.
+8. Runtime packaging, installation/startup checks and end-to-end browser verification.
+
+## Safety and data boundaries
+
+- Preserve all ten SPS layers and keep the Brain separate from capabilities.
+- Local Ollama remains the default model route; paid APIs are not required for the core path.
+- Runtime sessions, agent runs, personal memories and the source graph are stored under `runtime/` and excluded from Git.
+- Personal facts are only persisted through explicit memory-save operations; old conversation excerpts are a separate recall source.
+- Code-graph indexing reads source metadata and does not execute indexed files.
+- M5's Python AST check is a syntax preflight only. It is not a substitute for project tests, security review or runtime verification.
+- Browser speech support depends on the selected browser and may use browser-managed services; it is not described as fully offline.
+
+## Local verification after development
+
+Run these focused checks first:
+
+```bash
+pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py
+pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
+pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
+```
+
+Then run the full repository suite when ready:
+
+```bash
+pytest -q
+```
+
+Start the web app with:
+
+```bash
+python -m ui.web_app
+```
+
+Open the local Mia dashboard and manually verify Chat, Voice, Agents, Code Knowledge, Saved Memory, Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+
+**Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
