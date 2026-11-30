@@ -71,3 +71,14 @@ def test_ai_capability_design_rejects_dynamic_imports():
     ])
     with pytest.raises(ValueError, match="blocked module"):
         AICapabilityDesigner._require_source(source)
+
+def test_ai_capability_design_rejects_reflective_builtin_access():
+    source = chr(10).join([
+        "from capabilities.base import CapabilityContext, CapabilityResult",
+        "SUPPORTED_LANGUAGES = ['python']",
+        "TRIGGER_PATTERN = 'x'",
+        "def run(context: CapabilityContext) -> CapabilityResult:",
+        "    return getattr(__builtins__, 'eval')('1+1')",
+    ])
+    with pytest.raises(ValueError, match="blocked built-in namespace"):
+        AICapabilityDesigner._require_source(source)
