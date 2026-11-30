@@ -254,3 +254,29 @@ def test_capability_is_rejected_when_target_language_is_unsupported():
     else:
         raise AssertionError("unsupported target language must be rejected")
 
+def test_canonical_empty_allow_list_uses_canonical_intent_mapping():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Analyze the input parser.",
+            "intent_class": "analysis",
+            "capability_id": "CAP-003",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-003": {
+            "generated": False,
+            "allowed_intents": [],
+            "forbidden_intents": [],
+            "supported_languages": ["python"],
+            "status": "active",
+        }
+    }
+    tasks = BrainTaskPlanner._validate(
+        data,
+        allowed_ids={"CAP-003"},
+        capability_metadata=metadata,
+        language="python",
+    )
+    assert tasks[0].capability_id == "CAP-003"
