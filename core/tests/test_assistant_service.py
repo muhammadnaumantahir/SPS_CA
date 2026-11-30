@@ -91,6 +91,37 @@ def test_general_conversation_router_does_not_capture_coding_requests():
     assert not Brain.is_general_conversation_request("Please fix this bug")
     assert not Brain.is_general_conversation_request("What is wrong with this code?")
 
+
+def test_explicit_remember_message_is_saved_and_answered_in_general_chat(tmp_path: Path):
+    memories = PersonalMemoryStore(tmp_path / "personal_memories.json")
+    provider = FakeProvider({
+        "response": "I've saved your preference for free local Ollama models.",
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+        personal_memory_store=memories,
+    )
+
+    turn = service.run_turn(
+        request="Please remember that I prefer free local Ollama models for Mia.",
+        code="",
+        language="unknown",
+        filename="main.py",
+    )
+
+    saved = memories.list()
+    assert turn.success is True
+    assert turn.intent == "general_conversation"
+    assert len(saved) == 1
+    assert saved[0]["category"] == "preference"
+    assert turn.learning_context["explicit_memory_saved"]["id"] == saved[0]["id"]
+    assert turn.learning_context["personal_memory_matches"] >= 1
+    assert "saved your preference" in turn.assistant_message.lower()
+
+
 def test_m3_decomposes_compound_request_and_m4_passes_dependency_outputs(tmp_path: Path, monkeypatch):
     provider = FakeProvider({
         "intent_class": "mixed",
