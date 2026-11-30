@@ -165,6 +165,10 @@ python -m ui.web_app
 
 The Brain provider is configured under `models/`. Ollama is the default provider; model selection is replaceable without changing the ten-layer architecture.
 
+## Conversation memory
+
+The web chat can retrieve a small number of relevant excerpts from earlier saved sessions and provide them to the Brain as historical context. Retrieval is local and dependency-free, using bounded lexical matching over saved conversation text; it does not merge old messages into the active transcript or claim semantic recall. The latest user request remains authoritative. Session data stays in the runtime data store and must not be committed to Git.
+
 ## Evidence and evaluation
 
 The growth evaluation assets exercise capability routing and autonomous evolution strategies. The scenario count is a benchmark parameter, not an architectural layer or lifecycle phase. The current benchmark contains 490 routing cases, 500 evolution-strategy cases and 10 lifecycle proof cases.
