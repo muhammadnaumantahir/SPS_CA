@@ -135,7 +135,12 @@ class BrainTaskPlanner:
         raise ValueError("model did not return a JSON object")
 
     @staticmethod
-    def _validate(data: dict[str, Any], *, allowed_ids: set[str]) -> list[BrainTask]:
+    def _validate(
+        data: dict[str, Any],
+        *,
+        allowed_ids: set[str],
+        capability_metadata: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> list[BrainTask]:
         raw_tasks = data.get("tasks")
         if not isinstance(raw_tasks, list) or not raw_tasks:
             raise ValueError("Brain must return at least one task")
