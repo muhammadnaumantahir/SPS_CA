@@ -562,26 +562,25 @@ class SpsAssistantService:
                         task_id=task.id,
                         adaptation=adaptation_record.to_dict(),
                     )
-                    try:
-                        result = load_entry_point(template)(
-                            CapabilityContext(
-                                code=current,
-                                language=language,
-                                file_path=filename,
-                                project_path="",
-                                parameters=capability_params,
-                                metadata={
-                                    "request": task_request,
-                                    "task_instruction": task.instruction,
-                                    "task_id": task.id,
-                                    "depends_on": list(task.depends_on),
-                                    "dependency_results": dependencies,
-                                    "brain_reason": task.instruction,
-                                    "conversation": history,
-                                    "adaptation": adaptation_record.to_dict(),
-                                },
-                            )
+                    result = load_entry_point(template)(
+                        CapabilityContext(
+                            code=current,
+                            language=language,
+                            file_path=filename,
+                            project_path="",
+                            parameters=capability_params,
+                            metadata={
+                                "request": task_request,
+                                "task_instruction": task.instruction,
+                                "task_id": task.id,
+                                "depends_on": list(task.depends_on),
+                                "dependency_results": dependencies,
+                                "brain_reason": task.instruction,
+                                "conversation": history,
+                                "adaptation": adaptation_record.to_dict(),
+                            },
                         )
+                    )
 
                 except Exception as capability_error:  # noqa: BLE001
                     error_message = f"{type(capability_error).__name__}: {capability_error}"
