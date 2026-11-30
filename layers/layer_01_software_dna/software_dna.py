@@ -116,6 +116,7 @@ class SoftwareDNA:
         validated: bool = False,
         governed: bool = False,
         sandboxed: bool = False,
+        controlled_execution: bool = False,
         explicit_user_request: bool = True,
     ) -> DNACheckResult:
         """Check an action against supplied evidence and mechanical DNA rules.
@@ -168,7 +169,9 @@ class SoftwareDNA:
             add("rule_004")
 
         # State assertions prevent an execution path from claiming compliance
-        # when its required boundary was not actually established.
+        # when its required boundary was not actually established. A disposable
+        # copy with bounded execution and a sanitized environment is recorded as
+        # controlled execution, not as an OS-level sandbox.
         self_change = bool(files) and any(
             p.startswith(("brain/", "core/", "layers/", "capabilities/", "experience/", "governance/"))
             for p in files
@@ -177,7 +180,7 @@ class SoftwareDNA:
             add("rule_002")
         if self_change and not validated:
             add("rule_003")
-        if self_change and not sandboxed:
+        if self_change and not (sandboxed or controlled_execution):
             add("rule_004")
         if self_change and require_rollback is False:
             add("rule_007")
