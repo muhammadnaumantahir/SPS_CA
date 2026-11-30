@@ -37,6 +37,7 @@ EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 
 sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
+agent_recovery = agent_team.recover_interrupted_runs()
 code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
 personal_memories = PersonalMemoryStore(ROOT / "runtime" / "personal_memories.json")
 evolution = EvolutionEvidenceStore(EVOLUTION_PATH, REGISTRY_PATH)
