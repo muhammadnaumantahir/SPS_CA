@@ -38,3 +38,40 @@ def test_plan_can_create_first_generated_capability_above_baseline(tmp_path: Pat
     plan = engine.plan_new_capability(trigger, capability_id="CAP-011")
     assert plan.capability_id == "CAP-011"
     assert plan.entry_point.endswith("cap_011.capability.run")
+
+def test_gap_generated_capability_metadata_declares_narrow_intent_permissions(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+    )
+    plan = engine.plan_capability_for_gap(
+        task_description="Fix the bug in the input validation function.",
+        language="python",
+        reason="No current capability handles this fix.",
+        task_id="chat_001",
+    )
+
+    files = engine.generate_capability_code(plan)
+
+    assert plan.provenance["allowed_intents"] == ["bug_fixing"]
+    assert files.metadata["allowed_intents"] == ["bug_fixing"]
+    assert files.metadata["forbidden_intents"] == ["test_generation"]
+    assert files.metadata["generated"] is True
+
+
+def test_test_generation_capability_metadata_does_not_allow_code_modification(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+    )
+    plan = engine.plan_capability_for_gap(
+        task_description="Generate unit tests for the parser.",
+        language="python",
+        reason="A reusable test-generation capability is needed.",
+    )
+
+    files = engine.generate_capability_code(plan)
+
+    assert files.metadata["allowed_intents"] == ["test_generation"]
+    assert files.metadata["forbidden_intents"] == []
+
