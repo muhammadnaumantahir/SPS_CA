@@ -175,3 +175,20 @@ def test_generated_capability_tests_reject_module_outside_project_root(tmp_path:
     else:
         raise AssertionError("candidate outside project root should not be tested as isolated")
 
+def test_deterministic_generated_tests_use_direct_package_imports(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+    )
+    plan = engine.plan_capability_for_gap(
+        task_description="Create a reusable input validator.",
+        language="python",
+        reason="No existing capability handles this validation requirement.",
+    )
+    files = engine.generate_capability_code(plan)
+
+    assert f"from capabilities.generated.{plan.capability_id.lower().replace('-', '_')}.capability import run" in files.tests_code
+    assert "importlib" not in files.tests_code
+    assert "subprocess" not in files.tests_code
+    assert "pathlib" not in files.tests_code
+
