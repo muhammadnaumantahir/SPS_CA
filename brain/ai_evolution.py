@@ -30,6 +30,12 @@ class AIEvolutionEngine:
         existing_capabilities: list[dict[str, Any]],
         observations: list[dict[str, Any]],
     ) -> dict[str, Any]:
+        promote_candidate = getattr(self.evolution, "promote_candidate", None)
+        if not callable(promote_candidate):
+            raise RuntimeError(
+                "AI capability evolution requires ControlledEvolutionEngine; "
+                "uncontrolled registry promotion is not permitted."
+            )
         base_plan = self.evolution.plan_capability_for_gap(
             task_description=gap,
             language=language,
@@ -97,21 +103,10 @@ class AIEvolutionEngine:
                 "Designed by the SPS Brain and admitted through Layer 8 quality gates.\n"
             ),
         )
-        module_dir = self.evolution.implement_capability(plan, files)
-        test_result = self.evolution.test_capability(plan.capability_id, project_root=".")
-        registered = self.evolution.register_capability(plan, files, test_result)
+        outcome = promote_candidate(plan, files, project_root=".")
         return {
-            "capability_id": plan.capability_id,
+            **outcome,
             "name": plan.name,
-            "module_dir": str(module_dir),
-            "implemented": True,
-            "registered": registered,
-            "test_result": {
-                "passed": test_result.passed,
-                "tests_run": test_result.tests_run,
-                "tests_failed": test_result.tests_failed,
-                "coverage_percent": test_result.coverage_percent,
-            },
             "brain_design": {
                 "provider": self.designer.provider_name,
                 "rationale": design.rationale,
