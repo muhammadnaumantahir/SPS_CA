@@ -282,11 +282,14 @@ async function pollReminderNotifications(){
     const data=await api('/api/reminders/due');
     const due=data.reminders||[];
     for(const item of due){
+      const reminderUrl='/api/reminders/'+encodeURIComponent(item.id||'');
       try {
         new Notification('Mia reminder',{body:String(item.title||'Reminder due'),tag:'mia-reminder-'+String(item.id||'')});
+        await api(reminderUrl+'/notified',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       } catch(error) {
+        try { await api(reminderUrl+'/release',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); } catch (_) {}
         const notice=$('reminderNotice');
-        if(notice) notice.textContent='A reminder is due, but this browser could not display its notification. It remains visible in your reminder list.';
+        if(notice) notice.textContent='A reminder is due, but this browser could not confirm its notification. Mia will retry it on a later poll.';
       }
     }
     if(due.length) await loadReminders();
