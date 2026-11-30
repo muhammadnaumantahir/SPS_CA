@@ -75,3 +75,39 @@ def test_test_generation_capability_metadata_does_not_allow_code_modification(tm
     assert files.metadata["allowed_intents"] == ["test_generation"]
     assert files.metadata["forbidden_intents"] == []
 
+def test_gap_planner_records_intent_permissions_for_bug_fixing_and_test_generation(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+    )
+    fix_plan = engine.plan_capability_for_gap(
+        task_description="Fix the bug in the input validation function.",
+        language="python",
+        reason="No existing capability covers this specialized repair.",
+    )
+    tests_plan = engine.plan_capability_for_gap(
+        task_description="Generate unit tests for the CSV parser.",
+        language="python",
+        reason="No existing capability covers this test generation task.",
+    )
+
+    assert fix_plan.provenance["allowed_intents"] == ["bug_fixing"]
+    assert fix_plan.provenance["forbidden_intents"] == ["test_generation"]
+    assert tests_plan.provenance["allowed_intents"] == ["test_generation"]
+    assert tests_plan.provenance["forbidden_intents"] == []
+
+
+def test_gap_planner_uses_conservative_fallback_for_unknown_request(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+    )
+    plan = engine.plan_capability_for_gap(
+        task_description="Handle this specialized parsing transformation.",
+        language="python",
+        reason="No matching capability is registered.",
+    )
+
+    assert plan.provenance["allowed_intents"] == ["code_modification"]
+    assert plan.provenance["forbidden_intents"] == ["test_generation"]
+
