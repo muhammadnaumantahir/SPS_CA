@@ -17,6 +17,7 @@ from layers.layer_03_cognitive.llm_interface import LLMInterface, LLMQueryError
 from layers.layer_01_software_dna import SoftwareDNA
 from layers.layer_02_governance import GovernanceGate, ChangeType
 from layers.layer_02_governance.models import DecisionStatus
+from layers.capability_registry import CapabilityRegistryManager
 
 from .evolution_engine import EvolutionEngine as BaseEvolutionEngine
 from .models import CapabilityPlan, GeneratedCapabilityFiles
@@ -117,20 +118,27 @@ Contract:
         if any(token in source_lower for token in blocked):
             raise ValueError("candidate contains a blocked execution/network primitive")
 
-    def develop_capability_for_gap(
+    def promote_candidate(
         self,
         plan: CapabilityPlan,
+        files: GeneratedCapabilityFiles,
         *,
         project_root: str = ".",
         governance_decision_status: Optional[DecisionStatus] = None,
     ) -> dict:
-        """Run candidate -> validate -> test -> DNA -> govern -> promote, with rollback."""
-        files = self.generate_capability_code(plan)
+        """Validate, test, govern and promote pre-designed candidate artifacts.
+
+        AI-designed candidates use this path before they become visible in the
+        canonical Layer-9 capability registry.
+        """
+        self._validate_candidate_source(files.capability_code)
+        ast.parse(files.tests_code)
+        if not files.metadata.get("generated") or not files.metadata.get("allowed_intents"):
+            raise ValueError("Generated candidate metadata must declare allowed_intents.")
+
         module_dir = self.implement_capability(plan, files)
         try:
             result = self.test_capability(plan.capability_id, project_root=project_root)
-
-            decision = None
             if governance_decision_status is None:
                 decision = self.governance_gate.make_decision(
                     change_id=f"evolution_{plan.capability_id}",
@@ -154,12 +162,12 @@ Contract:
                     str(module_dir / "metadata.json"),
                 ],
                 require_rollback=True,
-                validated=bool(result.passed),
+                validated=bool(result.passed and result.meets_coverage_gate),
                 governed=governed,
                 sandboxed=True,
                 explicit_user_request=True,
             )
-            if not dna_result.allowed:
+            if not result.passed or not result.meets_coverage_gate or not governed or not dna_result.allowed:
                 shutil.rmtree(module_dir, ignore_errors=True)
                 return {
                     "capability_id": plan.capability_id,
@@ -169,36 +177,67 @@ Contract:
                     "promoted": False,
                     "registered": False,
                     "rolled_back": True,
-                    "dna_blocked": True,
+                    "dna_blocked": not dna_result.allowed,
                     "governance_decision": governance_decision_status.value if isinstance(governance_decision_status, DecisionStatus) else str(governance_decision_status),
-                    "dna": {"checked_rule_ids": dna_result.checked_rule_ids, "hard_violations": [r.id for r in dna_result.violated_hard_rules], "warnings": dna_result.warnings},
-                    "test_result": {"passed": result.passed, "tests_run": result.tests_run, "tests_failed": result.tests_failed, "coverage_percent": result.coverage_percent},
-                    "generation_method": files.metadata.get("generation_method", "deterministic_fallback"),
+                    "dna": {
+                        "checked_rule_ids": dna_result.checked_rule_ids,
+                        "hard_violations": [rule.id for rule in dna_result.violated_hard_rules],
+                        "warnings": dna_result.warnings,
+                    },
+                    "test_result": {
+                        "passed": result.passed,
+                        "tests_run": result.tests_run,
+                        "tests_failed": result.tests_failed,
+                        "coverage_percent": result.coverage_percent,
+                    },
+                    "generation_method": files.metadata.get("generation_method", "brain_candidate"),
                 }
 
-            registered = self.register_capability(
-                plan,
-                files,
-                result,
-                governance_decision_status=governance_decision_status,
-            ) if governed else False
-            promoted = bool(registered)
-            if not promoted:
+            metadata = dict(files.metadata)
+            metadata["test_coverage"] = result.coverage_percent
+            metadata["status"] = "active"
+            metadata["generated"] = True
+            metadata["entry_point"] = plan.entry_point
+            registry = CapabilityRegistryManager(str(self.registry_path))
+            registered = registry.register_from_dict(metadata)
+            if not registered:
                 shutil.rmtree(module_dir, ignore_errors=True)
             return {
                 "capability_id": plan.capability_id,
                 "module_dir": str(module_dir),
-                "implemented": promoted,
+                "implemented": bool(registered),
                 "candidate_created": True,
-                "promoted": promoted,
+                "promoted": bool(registered),
                 "registered": bool(registered),
-                "rolled_back": not promoted,
+                "rolled_back": not bool(registered),
                 "dna_blocked": False,
                 "governance_decision": governance_decision_status.value if isinstance(governance_decision_status, DecisionStatus) else str(governance_decision_status),
                 "dna": {"checked_rule_ids": dna_result.checked_rule_ids, "warnings": dna_result.warnings},
-                "test_result": {"passed": result.passed, "tests_run": result.tests_run, "tests_failed": result.tests_failed, "coverage_percent": result.coverage_percent},
-                "generation_method": files.metadata.get("generation_method", "deterministic_fallback"),
+                "test_result": {
+                    "passed": result.passed,
+                    "tests_run": result.tests_run,
+                    "tests_failed": result.tests_failed,
+                    "coverage_percent": result.coverage_percent,
+                },
+                "generation_method": files.metadata.get("generation_method", "brain_candidate"),
             }
         except Exception:
             shutil.rmtree(module_dir, ignore_errors=True)
             raise
+
+    def develop_capability_for_gap(
+        self,
+        plan: CapabilityPlan,
+        *,
+        project_root: str = ".",
+        governance_decision_status: Optional[DecisionStatus] = None,
+    ) -> dict:
+        """Generate a candidate and send it through the shared promotion gate."""
+        files = self.generate_capability_code(plan)
+        return self.promote_candidate(
+            plan,
+            files,
+            project_root=project_root,
+            governance_decision_status=governance_decision_status,
+        )
+
