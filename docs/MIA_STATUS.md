@@ -22,6 +22,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
+| Layer 8 AI capability promotion | AI-designed candidates now use controlled static checks, temporary-copy tests, Software DNA, governance, rollback and canonical Layer-9 registry admission; uncontrolled direct registration is rejected | Promotion, rollback, static-safety and copy-boundary tests added; execution pending; temporary-copy runner is not OS-level isolation |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
 | Local reminders | Timezone-aware reminder store, explicit chat scheduling, complete/delete controls and one-time browser notifications while dashboard is open | Reminder storage/parser and API/UI contract tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
@@ -63,6 +64,7 @@ These areas must remain open until their implementation and evidence are availab
 - Runtime sessions, agent runs, personal memories and the source graph are stored under `runtime/` and excluded from Git.
 - Personal facts are only persisted through explicit memory-save operations; old conversation excerpts are a separate recall source.
 - Code-graph indexing reads source metadata and does not execute indexed files.
+- Layer 8 candidate tests run in a disposable copy of the project with a 120-second timeout; this protects the active checkout from ordinary test writes but is not an OS-level network/filesystem sandbox. True isolation remains an open requirement before broad autonomous self-modification.
 - M5's Python AST check is a syntax preflight only. It is not a substitute for project tests, security review or runtime verification.
 - Browser speech support depends on the selected browser and may use browser-managed services; it is not described as fully offline.
 
@@ -73,7 +75,7 @@ Run these focused checks first:
 ```bash
 pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py
 pytest -q automation/tests/test_reminder_store.py
-pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/capability_registry/tests/test_models.py
+pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/layer_08_evolution/tests/test_controlled_evolution.py layers/capability_registry/tests/test_registry_manager.py brain/tests/test_ai_evolution.py
 pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
 pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
 ```
