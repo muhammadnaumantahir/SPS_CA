@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from layers.layer_08_evolution.controlled_evolution import ControlledEvolutionEngine
-from layers.layer_08_evolution.models import CapabilityPlan, GeneratedCapabilityFiles, TestRunResult
+from layers.layer_08_evolution.models import CapabilityPlan, EvolutionRecord, EvolutionTrigger, GeneratedCapabilityFiles, TestRunResult
 from layers.layer_02_governance.models import DecisionStatus
 from layers.capability_registry import CapabilityRegistryManager
 
@@ -235,3 +235,34 @@ def test_promote_candidate_rejects_source_language_metadata_mismatch(tmp_path):
 
     assert (tmp_path / "generated" / "cap_011").exists() is False
 
+def test_repeated_failure_cycle_uses_controlled_development_and_saves_record(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    trigger = EvolutionTrigger(pattern="input_validation", occurrence_count=3, trigger_task_ids=["task_1", "task_2", "task_3"])
+    engine.get_trigger_patterns = lambda experience, minimum: [trigger]
+    plan = CapabilityPlan(
+        capability_id="CAP-011",
+        name="Input Validation Handler",
+        description="Handles repeated input validation failures.",
+        entry_point="capabilities.generated.cap_011.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="input_validation",
+    )
+    engine.plan_new_capability = lambda observed: plan
+    calls = []
+    engine.develop_capability_for_gap = lambda requested, **kwargs: (
+        calls.append(requested.capability_id)
+        or {
+            "registered": True,
+            "governance_decision_id": "decision-1",
+            "test_result": {"passed": True, "tests_run": 3, "tests_failed": 0, "coverage_percent": 90.0},
+        }
+    )
+
+    record = engine.run_evolution_cycle(object(), project_root=str(tmp_path))
+
+    assert calls == ["CAP-011"]
+    assert isinstance(record, EvolutionRecord)
+    assert record.registered is True
+    assert record.governance_decision_id == "decision-1"
+    saved = json.loads((tmp_path / "evaluation" / "CAP-011.json").read_text(encoding="utf-8"))
+    assert saved["registered"] is True
