@@ -53,11 +53,47 @@ class AICapabilityDesigner:
         raise ValueError("AI capability design was not valid JSON")
 
     @staticmethod
+    def _validate_static_safety(source: str) -> None:
+        tree = ast.parse(source)
+        blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
+        blocked_calls = {"eval", "exec", "compile", "__import__", "system", "popen", "remove", "unlink", "rmdir"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".", 1)[0] in blocked_modules:
+                        raise ValueError(f"generated source imports blocked module: {alias.name}")
+            elif isinstance(node, ast.ImportFrom):
+                if (node.module or "").split(".", 1)[0] in blocked_modules:
+                    raise ValueError(f"generated source imports blocked module: {node.module}")
+            elif isinstance(node, ast.Call):
+                if isinstance(node.func, ast.Name) and node.func.id in blocked_calls:
+                    raise ValueError(f"generated source calls blocked primitive: {node.func.id}")
+                if isinstance(node.func, ast.Attribute) and node.func.attr in blocked_calls:
+                    raise ValueError(f"generated source calls blocked primitive: {node.func.attr}")
+                if isinstance(node.func, ast.Attribute) and node.func.attr in {"write_text", "write_bytes", "touch", "mkdir"}:
+                    raise ValueError(f"generated source performs a blocked file write: {node.func.attr}")
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                if node.value.id in {"os", "shutil"} and node.attr in blocked_calls:
+                    raise ValueError(f"generated source uses a blocked system primitive: {node.value.id}.{node.attr}")
+
+    @staticmethod
     def _require_source(source: str) -> str:
         value = str(source or "").strip()
         if "def run(" not in value or "CapabilityContext" not in value or "CapabilityResult" not in value:
             raise ValueError("generated capability must implement run(CapabilityContext) with CapabilityResult")
-        ast.parse(value)
+        tree = ast.parse(value)
+        functions = {
+            node.name for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        assignments = {
+            node.targets[0].id
+            for node in tree.body
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+        }
+        if "run" not in functions or not {"SUPPORTED_LANGUAGES", "TRIGGER_PATTERN"}.issubset(assignments):
+            raise ValueError("generated capability must define run, SUPPORTED_LANGUAGES and TRIGGER_PATTERN")
+        AICapabilityDesigner._validate_static_safety(value)
         return value
 
     @staticmethod
@@ -65,7 +101,7 @@ class AICapabilityDesigner:
         value = str(tests or "").strip()
         if not value:
             raise ValueError("generated capability must include tests")
-        ast.parse(value)
+        AICapabilityDesigner._validate_static_safety(value)
         return value
 
     def design(self, *, gap: str, language: str, capability_id: str, existing_capabilities: list[dict[str, Any]], observations: list[dict[str, Any]]) -> AICapabilityDesign:
@@ -78,11 +114,12 @@ class AICapabilityDesigner:
             "\"success_criteria\":[\"...\"],\"rationale\":\"...\"}\n\n"
             "Rules:\n"
             "1. Make the capability reusable, not a one-off hard-coded response.\n"
-            "2. Implement run(context: CapabilityContext) -> CapabilityResult.\n"
-            "3. Preserve unrelated behavior and fail safely when input is unsupported.\n"
-            "4. Do not use network access, subprocesses, secrets, or destructive system APIs.\n"
-            "5. Tests must cover success, invalid/empty input, and unsupported language when applicable.\n"
-            "6. Return actual source and tests, not a description of them.\n\n"
+            "2. Define module-level SUPPORTED_LANGUAGES and TRIGGER_PATTERN constants.\n"
+            "3. Implement run(context: CapabilityContext) -> CapabilityResult.\n"
+            "4. Preserve unrelated behavior and fail safely when input is unsupported.\n"
+            "5. Do not use network access, subprocesses, dynamic imports, secrets, file writes, or destructive system APIs.\n"
+            "6. Tests must cover success, invalid/empty input, and unsupported language when applicable.\n"
+            "7. Return actual source and tests, not a description of them.\n\n"
             f"CAPABILITY ID: {capability_id}\nLANGUAGE: {language}\n\nGAP:\n{gap}\n\n"
             f"EXISTING CAPABILITIES:\n{json.dumps(existing_capabilities, ensure_ascii=False, default=str)}\n\n"
             f"OBSERVATIONS:\n{json.dumps(observations, ensure_ascii=False, default=str)}"
