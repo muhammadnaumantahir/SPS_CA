@@ -136,3 +136,61 @@ def test_parse_json_inside_markdown_code_fence():
     raw = "```json" + chr(10) + __import__("json").dumps(payload) + chr(10) + "```"
 
     assert BrainTaskPlanner._parse(raw) == payload
+
+def test_canonical_capability_respects_explicit_forbidden_intent_metadata():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Generate a Python program.",
+            "intent_class": "code_generation",
+            "capability_id": "CAP-001",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-001": {
+            "generated": False,
+            "allowed_intents": ["code_generation"],
+            "forbidden_intents": ["code_generation"],
+        }
+    }
+    try:
+        BrainTaskPlanner._validate(
+            data,
+            allowed_ids={"CAP-001"},
+            capability_metadata=metadata,
+        )
+    except ValueError as exc:
+        assert "explicitly forbids" in str(exc)
+    else:
+        raise AssertionError("expected canonical capability's forbidden intent to be enforced")
+
+
+def test_canonical_capability_respects_explicit_allowed_intent_metadata():
+    data = {
+        "tasks": [{
+            "id": "task_001",
+            "instruction": "Generate a Python program.",
+            "intent_class": "code_generation",
+            "capability_id": "CAP-001",
+            "depends_on": [],
+        }]
+    }
+    metadata = {
+        "CAP-001": {
+            "generated": False,
+            "allowed_intents": ["code_modification"],
+            "forbidden_intents": [],
+        }
+    }
+    try:
+        BrainTaskPlanner._validate(
+            data,
+            allowed_ids={"CAP-001"},
+            capability_metadata=metadata,
+        )
+    except ValueError as exc:
+        assert "does not allow" in str(exc)
+    else:
+        raise AssertionError("expected canonical capability's allowed intent policy to be enforced")
+
