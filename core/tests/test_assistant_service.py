@@ -5,6 +5,8 @@ from pathlib import Path
 
 from models.base import LLMResponse
 from core.assistant_service import SpsAssistantService
+from capabilities.base import CapabilityResult
+import core.assistant_service as assistant_service_module
 from memory.personal_memory import PersonalMemoryStore
 
 
@@ -42,6 +44,70 @@ def test_conversational_turn_uses_brain_and_persists_experience(tmp_path: Path):
     saved = json.loads(experience.read_text(encoding="utf-8"))
     assert saved["tasks"][0]["user_request"] == "Please find the bug."
 
+
+
+
+def test_m3_decomposes_compound_request_and_m4_passes_dependency_outputs(tmp_path: Path, monkeypatch):
+    provider = FakeProvider({
+        "intent_class": "mixed",
+        "intent": "Analyze the function and then fix the arithmetic bug.",
+        "reasoning": "Diagnosis must inform the fix.",
+        "tasks": [
+            {
+                "id": "task_001",
+                "instruction": "Analyze the add function and identify the arithmetic defect.",
+                "intent_class": "analysis",
+                "capability_id": "CAP-003",
+                "depends_on": [],
+            },
+            {
+                "id": "task_002",
+                "instruction": "Fix the arithmetic defect identified by task_001.",
+                "intent_class": "bug_fixing",
+                "capability_id": "CAP-005",
+                "depends_on": ["task_001"],
+            },
+        ],
+    })
+    seen_contexts = []
+
+    def fake_load_entry_point(template):
+        def run(context):
+            seen_contexts.append((template.id, context))
+            if template.id == "CAP-003":
+                return CapabilityResult.ok(
+                    "Found that add subtracts instead of adding.",
+                    findings=[{"issue": "wrong arithmetic operator"}],
+                )
+            return CapabilityResult.ok(
+                "Changed subtraction to addition.",
+                modified_code="def add(a, b):\n    return a + b\n",
+            )
+        return run
+
+    monkeypatch.setattr(assistant_service_module, "load_entry_point", fake_load_entry_point)
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+    )
+
+    turn = service.run_turn(
+        request="Analyze this function and then fix the bug.",
+        code="def add(a, b):\n    return a - b\n",
+        language="python",
+        filename="main.py",
+    )
+
+    assert turn.success is True
+    assert [item["task_id"] for item in turn.steps] == ["task_001", "task_002"]
+    assert [item["status"] for item in turn.capability_results] == ["completed", "completed"]
+    assert turn.output_code == "def add(a, b):\n    return a + b\n"
+    assert seen_contexts[1][0] == "CAP-005"
+    assert seen_contexts[1][1].metadata["depends_on"] == ["task_001"]
+    assert "Found that add subtracts instead of adding" in seen_contexts[1][1].metadata["request"]
+    assert seen_contexts[1][1].metadata["dependency_results"][0]["task_id"] == "task_001"
 
 
 def test_brain_planning_failure_is_recorded_by_agent_team(tmp_path: Path):
