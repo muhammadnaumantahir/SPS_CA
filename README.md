@@ -165,7 +165,9 @@ python -m ui.web_app
 
 The Brain provider is configured under `models/`. Ollama is the default provider; model selection is replaceable without changing the ten-layer architecture.
 
-## Conversation memory
+## Conversation and voice interaction
+
+The web chat includes optional browser speech input (English and Urdu locale selection) and spoken assistant replies. Voice input uses the browser Speech Recognition implementation and requires microphone permission; availability and audio processing behavior depend on the browser. Spoken replies use the browser Speech Synthesis engine. This is a browser-native first milestone, not yet a fully offline/local speech pipeline or wake-word listener.
 
 The web chat can retrieve a small number of relevant excerpts from earlier saved sessions and provide them to the Brain as historical context. Retrieval is local and dependency-free, using bounded lexical matching over saved conversation text; it does not merge old messages into the active transcript or claim semantic recall. The latest user request remains authoritative. Session data stays in the runtime data store and must not be committed to Git.
 
