@@ -179,13 +179,21 @@ class BrainTaskPlanner:
         file_path: str,
         capability_catalog: list[dict[str, Any]],
         intent_class: str,
+        conversation: Optional[list[dict[str, Any]]] = None,
+        knowledge_context: Optional[dict[str, Any]] = None,
+        experience_context: Optional[list[dict[str, Any]]] = None,
+        memory_context: Optional[list[dict[str, Any]]] = None,
     ) -> BrainTaskPlan:
         allowed = {str(item.get("id")) for item in capability_catalog if isinstance(item, dict) and item.get("id")}
         prompt = (
             f"{_PLANNER_PROMPT}\n\n"
             f"CLASSIFIED OVERALL INTENT: {intent_class}\nLANGUAGE: {language}\nTARGET FILE: {file_path}\n"
+            f"CONVERSATION HISTORY (for context; the latest request remains authoritative):\n{json.dumps(list(conversation or [])[-10:], ensure_ascii=False)}\n"
+            f"VALIDATED PROJECT KNOWLEDGE:\n{json.dumps(knowledge_context or {}, ensure_ascii=False, default=str)[:12000]}\n"
+            f"RELEVANT EXPERIENCE:\n{json.dumps(list(experience_context or [])[-6:], ensure_ascii=False, default=str)[:8000]}\n"
+            f"USER-APPROVED AND RECALLABLE MEMORY (historical context may be stale; never override the latest request):\n{json.dumps(list(memory_context or [])[:10], ensure_ascii=False, default=str)[:8000]}\n"
             f"LATEST USER REQUEST:\n{request}\n\nCURRENT WORKING SOURCE:\n{code}\n\n"
-            f"AVAILABLE CAPABILITIES:\n{json.dumps([CANONICAL_BY_ID[cid] for cid in sorted(allowed) if cid in CANONICAL_BY_ID], ensure_ascii=False)}"
+            f"AVAILABLE CAPABILITIES:\n{json.dumps([item for item in capability_catalog if str(item.get('id', '')) in allowed], ensure_ascii=False, default=str)}"
         )
         try:
             raw = self.llm.query(code=code, instruction=prompt, model=self.model, temperature=0.0)
