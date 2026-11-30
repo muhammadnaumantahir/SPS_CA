@@ -182,3 +182,12 @@ def test_reminder_api_and_dashboard_controls_are_exposed():
     assert "async function pollReminderNotifications()" in js
     assert "window.setInterval(pollReminderNotifications,30000)" in js
 
+def test_chat_sends_local_timezone_for_explicit_reminder_creation():
+    app_source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    js_source = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert 'reminder_store=reminders' in app_source
+    assert 'local_timezone=str(data.get("timezone", "UTC"))' in app_source
+    assert "timezone:reminderTimezone()" in js_source
+    assert "create_from_explicit_chat_request" in Path("automation/reminder_store.py").read_text(encoding="utf-8")
+
