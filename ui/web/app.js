@@ -48,7 +48,62 @@ function renderMessages(){
 }
 function renderChatInsights(){ const caps=[...new Set(state.conversation.flatMap(m=>m.turnData?.capability_results||[]).map(c=>c.name||c.capability_id).filter(Boolean))]; const ev=state.conversation.flatMap(m=>m.turnData?.trace?.events||[]).length; $('chatMeta').innerHTML=`<div class="chat-insights"><span><b>Language</b>${esc(state.language||'unknown')} ${state.confidence?`· ${Math.round(state.confidence*100)}%`:''}</span><span><b>Turns</b>${state.turn}</span><span><b>Capabilities</b>${caps.length?caps.map(esc).join(', '):'—'}</span><span><b>Trace steps</b>${ev||'—'}</span><span><b>Working code</b>${state.code?esc(state.filename||'code'):'empty'}</span></div>`; }
 function starter(t){ $('request').value=t; $('request').focus(); }
-async function send(){ const request=$('request').value.trim(); if(!request) return; if(!state.sessionId) await newChat(); const code=$('code').value; state.code=code; $('sendBtn').disabled=true; $('sendBtn').textContent='Thinking…'; const conversation=state.conversation.map(m=>({role:m.role,content:m.content,turnData:m.turnData})); try { const d=await api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:state.sessionId,request,code,filename:$('filename').value||'main.py',model:state.model,conversation})}); state.language=d.language||'unknown'; state.confidence=d.language_confidence||0; state.model=d.model||state.model; state.code=d.output_code??code; state.conversation=(d.conversation||[]).map(m=>({role:m.role,content:m.content,turnData:m.turnData})); const last=state.conversation.at(-1); if(last?.role==='assistant') last.turnData=d; state.turn=Math.floor(state.conversation.length/2); $('request').value=''; $('code').value=state.code; $('languageChip').textContent=`Auto · ${state.language}`; $('sessionTitle').textContent=d.session?.title||$('sessionTitle').textContent; $('turnPill').textContent=`Turn ${state.turn}`; renderMessages(); renderChatInsights(); await refreshSessions(); if($('speakReplies')?.checked) speakReply(last?.content||''); } catch(e){ state.conversation.push({role:'assistant',content:`I could not complete this turn.\n\n${e.message}`}); renderMessages(); } finally { $('sendBtn').disabled=false; $('sendBtn').textContent='Send ↗'; } }
+async function send(){
+  const request=$('request').value.trim();
+  if(!request) return;
+  if(!state.sessionId) await newChat();
+  const code=$('code').value;
+  state.code=code;
+  $('sendBtn').disabled=true;
+  $('sendBtn').textContent='Thinking…';
+  const conversation=state.conversation.map(m=>({role:m.role,content:m.content,turnData:m.turnData}));
+  try {
+    const response=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        session_id:state.sessionId,
+        request,
+        code,
+        filename:$('filename').value||'main.py',
+        model:state.model,
+        conversation
+      })
+    });
+    let d;
+    try { d=await response.json(); }
+    catch (_) { throw new Error('Mia returned an unreadable response.'); }
+
+    // HTTP 422 is a recorded failed/rejected assistant turn, not a transport error.
+    // Keep that turn in the visible conversation instead of dropping it in catch().
+    if(!response.ok && !(d && Array.isArray(d.conversation) && d.assistant_message)){
+      throw new Error(d?.error||d?.assistant_message||`Chat request failed (${response.status})`);
+    }
+    state.language=d.language||'unknown';
+    state.confidence=d.language_confidence||0;
+    state.model=d.model||state.model;
+    state.code=d.output_code??code;
+    state.conversation=(d.conversation||[]).map(m=>({role:m.role,content:m.content,turnData:m.turnData}));
+    const last=state.conversation.at(-1);
+    if(last?.role==='assistant') last.turnData=d;
+    state.turn=Math.floor(state.conversation.length/2);
+    $('request').value='';
+    $('code').value=state.code;
+    $('languageChip').textContent=`Auto · ${state.language}`;
+    $('sessionTitle').textContent=d.session?.title||$('sessionTitle').textContent;
+    $('turnPill').textContent=`Turn ${state.turn}`;
+    renderMessages();
+    renderChatInsights();
+    await refreshSessions();
+    if($('speakReplies')?.checked) speakReply(last?.content||'');
+  } catch(e) {
+    state.conversation.push({role:'assistant',content:`I could not complete this turn.\\n\\n${e.message}`});
+    renderMessages();
+  } finally {
+    $('sendBtn').disabled=false;
+    $('sendBtn').textContent='Send ↗';
+  }
+}
 let activeRecognition = null;
 function speakReply(text){ if(!('speechSynthesis' in window)||!text) return; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(String(text).slice(0,5000)); utterance.lang=$('voiceLanguage')?.value||'en-US'; utterance.rate=1; window.speechSynthesis.speak(utterance); }
 function startVoiceInput(){ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SpeechRecognition){ showDrawer('Voice input unavailable','<p>This browser does not provide speech recognition. Use a supported Chromium-based browser or type your message.</p>'); return; } if(activeRecognition){ activeRecognition.stop(); return; } const recognition=new SpeechRecognition(); activeRecognition=recognition; recognition.lang=$('voiceLanguage')?.value||'en-US'; recognition.interimResults=false; recognition.maxAlternatives=1; recognition.continuous=false; recognition.onstart=()=>{ $('voiceBtn').classList.add('listening'); $('voiceBtn').textContent='● Listening…'; }; recognition.onresult=e=>{ const transcript=e.results?.[0]?.[0]?.transcript?.trim(); if(transcript){ $('request').value=transcript; send(); } }; recognition.onerror=e=>{ if(e.error!=='no-speech'&&e.error!=='aborted') showDrawer('Voice input error',`<p>${esc(e.error||'Speech recognition failed.')}</p>`); }; recognition.onend=()=>{ activeRecognition=null; $('voiceBtn').classList.remove('listening'); $('voiceBtn').textContent='🎙 Voice'; }; try{ recognition.start(); }catch(e){ activeRecognition=null; showDrawer('Could not start microphone',`<p>${esc(e.message)}</p>`); } }
