@@ -14,8 +14,52 @@ class CapabilityMetadata:
         return {"id":self.id,"name":self.name,"description":self.description,"type":self.type.value if isinstance(self.type,Enum) else self.type,"entry_point":self.entry_point,"supported_languages":self.supported_languages,"version":self.version,"created_date":self.created_date,"last_modified":self.last_modified,"generated":self.generated,"origin":self.origin,"failure_pattern":self.failure_pattern,"trigger_tasks":self.trigger_tasks,"reuse_count":self.reuse_count,"test_coverage":self.test_coverage,"documentation_path":self.documentation_path,"metadata_path":self.metadata_path,"status":self.status,"extra_metadata":self.extra_metadata,"canonical":self.canonical,"intent_class":self.intent_class,"allowed_intents":self.allowed_intents,"forbidden_intents":self.forbidden_intents,"risk_level":self.risk_level,"side_effects":self.side_effects}
     @staticmethod
     def from_dict(data):
-        extra=data.get("extra_metadata",{}) or {}
-        return CapabilityMetadata(id=data.get("id",""),name=data.get("name",""),description=data.get("description",""),type=CapabilityType(data.get("type","unknown")) if isinstance(data.get("type"),str) else CapabilityType.UNKNOWN,entry_point=data.get("entry_point",""),supported_languages=data.get("supported_languages",data.get("target_languages",[])),version=data.get("version","1.0.0"),created_date=data.get("created_date",datetime.utcnow().isoformat()),last_modified=data.get("last_modified",datetime.utcnow().isoformat()),generated=bool(data.get("generated",False)),origin=data.get("origin"),failure_pattern=data.get("failure_pattern"),trigger_tasks=list(data.get("trigger_tasks",[])),reuse_count=int(data.get("reuse_count",0) or 0),test_coverage=float(data.get("test_coverage") or 0.0),documentation_path=data.get("documentation_path",""),metadata_path=data.get("metadata_path",""),status=data.get("status","active"),extra_metadata=extra,canonical=bool(data.get("canonical",extra.get("canonical",False))),intent_class=data.get("intent_class",extra.get("intent_class","unknown")),allowed_intents=list(data.get("allowed_intents",extra.get("allowed_intents",[]))),forbidden_intents=list(data.get("forbidden_intents",extra.get("forbidden_intents",[]))),risk_level=data.get("risk_level",extra.get("risk_level","medium")),side_effects=list(data.get("side_effects",extra.get("side_effects",[]))))
+        extra = data.get("extra_metadata", {}) or {}
+        generated = bool(data.get("generated", False))
+        intent_class = str(data.get("intent_class", extra.get("intent_class", "unknown")) or "unknown")
+        allowed_intents = list(data.get("allowed_intents") or extra.get("allowed_intents") or [])
+        forbidden_intents = list(data.get("forbidden_intents") or extra.get("forbidden_intents") or [])
+
+        # Older generated-capability metadata predates explicit intent policy.
+        # Migrate it conservatively: source-modification reuse only, never tests.
+        if generated and not allowed_intents:
+            supported = {
+                "code_generation", "code_modification", "analysis", "bug_diagnosis",
+                "bug_fixing", "refactoring", "test_generation", "documentation",
+                "validation", "project_operations",
+            }
+            allowed_intents = [intent_class if intent_class in supported else "code_modification"]
+        if generated and not forbidden_intents and "test_generation" not in allowed_intents:
+            forbidden_intents = ["test_generation"]
+
+        return CapabilityMetadata(
+            id=data.get("id", ""),
+            name=data.get("name", ""),
+            description=data.get("description", ""),
+            type=CapabilityType(data.get("type", "unknown")) if isinstance(data.get("type"), str) else CapabilityType.UNKNOWN,
+            entry_point=data.get("entry_point", ""),
+            supported_languages=data.get("supported_languages", data.get("target_languages", [])),
+            version=data.get("version", "1.0.0"),
+            created_date=data.get("created_date", datetime.utcnow().isoformat()),
+            last_modified=data.get("last_modified", datetime.utcnow().isoformat()),
+            generated=generated,
+            origin=data.get("origin"),
+            failure_pattern=data.get("failure_pattern"),
+            trigger_tasks=list(data.get("trigger_tasks", [])),
+            reuse_count=int(data.get("reuse_count", 0) or 0),
+            test_coverage=float(data.get("test_coverage") or 0.0),
+            documentation_path=data.get("documentation_path", ""),
+            metadata_path=data.get("metadata_path", ""),
+            status=data.get("status", "active"),
+            extra_metadata=extra,
+            canonical=bool(data.get("canonical", extra.get("canonical", False))),
+            intent_class=intent_class,
+            allowed_intents=allowed_intents,
+            forbidden_intents=forbidden_intents,
+            risk_level=data.get("risk_level", extra.get("risk_level", "medium")),
+            side_effects=list(data.get("side_effects", [])),
+        )
+
 @dataclass
 class CapabilityQuery:
     capability_id:Optional[str]=None; capability_type:Optional[str]=None; language:Optional[str]=None; name_contains:Optional[str]=None; generated_only:bool=False; seed_only:bool=False; status:Optional[str]=None; min_test_coverage:float=0.0; sort_by:str="id"; sort_order:str="asc"
