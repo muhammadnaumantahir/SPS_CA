@@ -182,7 +182,8 @@ class SpsAssistantService:
             if not dna_result.allowed:
                 message = "I blocked this request because it violates a Software DNA rule: " + "; ".join(r.id for r in dna_result.violated_hard_rules)
                 self.agent_team.fail_agent(agent_run_id, "M1", message)
-                agent_run = finish_agent_run("Learning recorded a governance-blocked request; no capability was executed.")
+                self._record_experience(request=request, language=language, selected_capability="", success=False, outcome=message, elapsed=perf_counter() - start, failure_category="GovernanceBlocked")
+                agent_run = finish_agent_run("Recorded the governance-blocked request in Layer 5 Experience; no capability was executed.")
                 trace("M1–M6 Agent Team", "Stop safely and record the blocked run", "A hard Software DNA rule prevents downstream work.", "M1 failed, dependent agents were blocked, and M6 recorded the outcome.", agent_run_id=agent_run_id)
                 return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=1), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "blocked", "events": trace_events}, agent_run=agent_run, success=False, error=message, assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
 
@@ -285,12 +286,30 @@ class SpsAssistantService:
             message = f"I could not safely plan this turn: {exc}"
             try:
                 fail_active_agent(str(exc))
+            except AgentTeamError:
+                pass
+            self._record_experience(request=request, language=language, selected_capability="", success=False, outcome=message, elapsed=perf_counter() - start, failure_category="BrainPlanningError")
+            try:
                 agent_run = finish_agent_run(f"Recorded a failed run for reflection: {exc}")
             except AgentTeamError:
                 agent_run = self.agent_team.get_run(agent_run_id) or {}
-            self._record_experience(request=request, language=language, selected_capability="", success=False, outcome=message, elapsed=perf_counter() - start, failure_category="BrainPlanningError")
-            trace("Brain", "Planning failed safely", "The system must not fabricate a successful modification when the provider is unavailable or planning fails.", "Return the exception as an explicit failed turn.", error=str(exc))
-            return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=3), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "failed", "events": trace_events}, agent_run=agent_run, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
+            blocked_layer = {"M1": 1, "M2": 4, "M3": 3, "M4": 10, "M5": 9}.get(active_agent, 3)
+            trace("Brain", "Planning or delegation stopped safely", "The team records failures rather than presenting an incomplete run as successful.", "The active agent failed, dependent agents were blocked, and M6 recorded the outcome.", error=str(exc), active_agent=active_agent)
+            return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=blocked_layer), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "failed", "events": trace_events}, agent_run=agent_run, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
+        except Exception as exc:
+            message = f"I could not complete this turn safely: {exc}"
+            try:
+                fail_active_agent(str(exc))
+            except AgentTeamError:
+                pass
+            self._record_experience(request=request, language=language, selected_capability="", success=False, outcome=message, elapsed=perf_counter() - start, failure_category=type(exc).__name__)
+            try:
+                agent_run = finish_agent_run(f"Recorded an execution exception for reflection: {type(exc).__name__}: {exc}")
+            except AgentTeamError:
+                agent_run = self.agent_team.get_run(agent_run_id) or {}
+            blocked_layer = {"M1": 1, "M2": 4, "M3": 3, "M4": 10, "M5": 9}.get(active_agent, 3)
+            trace("M1–M6 Agent Team", "Recover from an unhandled stage error", "An unexpected error must be visible in the shared task board.", "The active agent failed, downstream work was blocked and M6 stored the failure outcome.", active_agent=active_agent, error=str(exc))
+            return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=blocked_layer), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "failed", "events": trace_events}, agent_run=agent_run, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
 
     def _record_experience(self, *, request: str, language: str, selected_capability: str, success: bool, outcome: str, elapsed: float, failure_category: Optional[str] = None) -> None:
         next_id = f"chat_{len(self.experience.tasks) + 1:05d}"
