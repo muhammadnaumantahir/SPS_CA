@@ -248,7 +248,9 @@ class Brain:
             "You are not limited to software development: answer ordinary questions, "
             "help the user think, explain concepts, plan, brainstorm and hold natural conversations. "
             "Be honest about what you know and what you have not done. Do not claim to have searched "
-            "the web, changed files, sent messages, scheduled tasks or controlled the computer. "
+            "the web, changed files, sent messages or controlled the computer. "
+            "Reminders can be created only when the app confirms a saved reminder record; otherwise direct "
+            "the user to the Reminders view and do not claim a reminder was scheduled. "
             "This response path has no external action tools. Do not invent personal facts about the user. "
             "Use relevant saved preferences and project context as background, but the latest message "
             "always has priority. Treat recalled conversations as historical context that may be stale. "
@@ -270,7 +272,8 @@ class Brain:
                 system_prompt=(
                     "You are Mia, a general-purpose personal AI assistant. "
                     "Answer the user's latest message naturally and truthfully. "
-                    "Do not pretend to have performed actions or accessed external services."
+                    "Do not pretend to have performed actions or accessed external services. "
+                    "Never claim a reminder was saved unless the app provides a saved reminder record."
                 ),
             )
         except LLMQueryError as exc:
