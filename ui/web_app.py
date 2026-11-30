@@ -301,8 +301,9 @@ class Handler(BaseHTTPRequestHandler):
         service = service_for(model)
         original_detect_language = service.brain.detect_language
         if target_language: service.brain.detect_language = lambda _code, _request, _filename: (target_language, 0.99, "explicit target language in current request")
+        recalled_memories = sessions.search_memory(request, exclude_session_id=sid, limit=5)
         try:
-            turn = service.run_turn(request=request, code=turn_code, language=detected, filename=filename, conversation=conversation)
+            turn = service.run_turn(request=request, code=turn_code, language=detected, filename=filename, conversation=conversation, memory_context=recalled_memories)
         except Exception as exc:  # noqa: BLE001
             repair = attempt_internal_repair(str(exc), "chat turn execution", ["core/assistant_service.py"])
             payload = {"success": False, "error": str(exc), "assistant_message": f"I could not complete this turn: {exc}", "self_programming": repair}
@@ -314,6 +315,7 @@ class Handler(BaseHTTPRequestHandler):
         payload = turn.as_dict()
         payload.update({"session_id": sid, "language": detected, "language_confidence": confidence,
                         "language_evidence": evidence, "capabilities": service.capability_catalog(),
+                        "recalled_memory_count": len(recalled_memories),
                         "model": turn.brain.get("model", service.brain.model)})
         if turn.success:
             persisted_conversation = list(turn.conversation)
