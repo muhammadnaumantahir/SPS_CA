@@ -20,7 +20,7 @@ def test_navigation_removes_overview_and_keeps_core_views():
 
     assert 'data-view="overview"' not in html
     assert 'id="view-overview"' not in html
-    for view in ("chat", "architecture", "capabilities", "evolution"):
+    for view in ("chat", "agents", "knowledge", "architecture", "capabilities", "evolution"):
         assert f'data-view="{view}"' in html
         assert f'id="view-{view}"' in html
 
@@ -96,3 +96,18 @@ def test_historical_capability_provenance_is_exposed():
     assert "Source request" in html
     assert "Validation" in html
     assert ".filename-input{display:none!important}" in html
+
+def test_agent_and_code_knowledge_api_contracts_are_exposed():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert 'path == "/api/agents"' in source
+    assert 'agent_team.list_runs(20)' in source
+    assert 'path == "/api/knowledge"' in source
+    assert 'code_graph.refresh_and_search(query, limit=20)' in source
+    assert 'id="view-agents"' in html
+    assert 'id="view-knowledge"' in html
+    assert "async function loadAgents()" in js
+    assert "async function loadKnowledge(query='')" in js
+
