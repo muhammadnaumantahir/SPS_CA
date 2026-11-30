@@ -229,7 +229,12 @@ class MiaAgentTeam:
     def _refresh_status(run: dict[str, Any]) -> None:
         statuses = [task["status"] for task in run["agents"]]
         if all(status in _TERMINAL for status in statuses):
-            run["status"] = "completed" if all(status == "completed" for status in statuses) else "completed_with_findings"
+            failed_or_blocked = any(status != "completed" for status in statuses)
+            negative_review = any(
+                task.get("id") == "M5" and str(task.get("output") or "").startswith("FINDINGS:")
+                for task in run["agents"]
+            )
+            run["status"] = "completed_with_findings" if failed_or_blocked or negative_review else "completed"
 
     def start_agent(self, run_id: str, agent_id: str) -> dict[str, Any]:
         return self._mutate(run_id, agent_id, "start")
