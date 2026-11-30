@@ -6,6 +6,7 @@ shell commands, browser actions or computer-control instructions.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -99,6 +100,75 @@ class ReminderStore:
             data["reminders"] = data["reminders"][-1000:]
             self._save(data)
         return record
+
+    def create_from_explicit_chat_request(
+        self,
+        message: str,
+        *,
+        timezone_name: str = "UTC",
+        now: datetime | None = None,
+    ) -> dict[str, Any] | None:
+        """Parse a narrow, explicit reminder command from chat; never guess dates."""
+        text = str(message or "").strip()
+        time_pattern = r"(?P<time>\d{1,2}(?::\d{2})?\s*(?:am|pm)?)"
+        date_pattern = r"(?P<when>\d{4}-\d{2}-\d{2}|today|tomorrow)"
+        patterns = (
+            re.compile(
+                rf"^(?:please\s+)?remind\s+me\s+(?:on\s+{date_pattern}\s+)?at\s+{time_pattern}\s+to\s+(?P<title>.+)$",
+                re.IGNORECASE,
+            ),
+            re.compile(
+                rf"^(?:please\s+)?remind\s+me\s+to\s+(?P<title>.+?)\s+(?:on\s+{date_pattern}\s+)?at\s+{time_pattern}$",
+                re.IGNORECASE,
+            ),
+        )
+        match = next((item.match(text) for item in patterns if item.match(text)), None)
+        if match is None:
+            return None
+
+        tz_name = self._validate_timezone(timezone_name)
+        zone = ZoneInfo(tz_name)
+        current = now or datetime.now(zone)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ReminderError("Reminder parser requires a timezone-aware current time.")
+        current = current.astimezone(zone)
+
+        when = match.group("when")
+        if when and when.lower() == "tomorrow":
+            reminder_day = current.date().fromordinal(current.date().toordinal() + 1)
+        elif when and when.lower() == "today":
+            reminder_day = current.date()
+        elif when:
+            try:
+                reminder_day = datetime.strptime(when, "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise ReminderError("Use a valid YYYY-MM-DD reminder date.") from exc
+        else:
+            reminder_day = current.date()
+
+        raw_time = re.sub(r"\s+", "", match.group("time").lower())
+        time_match = re.fullmatch(r"(?P<hour>\d{1,2})(?::(?P<minute>\d{2}))?(?P<ampm>am|pm)?", raw_time)
+        if time_match is None:
+            raise ReminderError("Use a time such as 09:30, 9am or 9:30pm.")
+        hour = int(time_match.group("hour"))
+        minute = int(time_match.group("minute") or 0)
+        ampm = time_match.group("ampm")
+        if minute > 59 or (ampm and not 1 <= hour <= 12) or (not ampm and hour > 23):
+            raise ReminderError("The reminder time is invalid.")
+        if ampm:
+            hour = (hour % 12) + (12 if ampm == "pm" else 0)
+        due_local = datetime(
+            reminder_day.year,
+            reminder_day.month,
+            reminder_day.day,
+            hour,
+            minute,
+            tzinfo=zone,
+        )
+        if due_local <= current:
+            raise ReminderError("That reminder time is in the past. Choose a future time.")
+        title = str(match.group("title") or "").strip().rstrip(".")
+        return self.create(title, due_local.isoformat(), timezone_name=tz_name)
 
     def list(self, *, status: str = "", limit: int = 200) -> list[dict[str, Any]]:
         limit = min(max(int(limit), 0), 500)
