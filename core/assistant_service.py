@@ -468,6 +468,7 @@ class SpsAssistantService:
                 for task in task_plan.tasks
             ]
             learning_context["agent_task_plan"] = task_plan.as_dict()
+            self.agent_team.record_task_plan(agent_run_id, planned_tasks)
             trace(
                 "Layer 3 · Cognitive",
                 "Decompose the objective into dependency-aware tasks",
@@ -491,6 +492,8 @@ class SpsAssistantService:
                     if result_item is None or result_item.get("status") != "completed"
                 ]
                 if missing_dependencies:
+                    blocked_reason = "Uncompleted dependencies: " + ", ".join(missing_dependencies)
+                    self.agent_team.block_task(agent_run_id, task.id, blocked_reason)
                     blocked_result = {
                         "id": task.capability_id,
                         "task_id": task.id,
@@ -500,7 +503,7 @@ class SpsAssistantService:
                         "name": task.capability_id,
                         "status": "blocked",
                         "summary": "Task was not run because a prerequisite task did not complete.",
-                        "error": "Uncompleted dependencies: " + ", ".join(missing_dependencies),
+                        "error": blocked_reason,
                         "reason": task.instruction,
                     }
                     results.append(blocked_result)
@@ -508,9 +511,27 @@ class SpsAssistantService:
                     trace("Agent delegation", task.id, "A prerequisite did not complete.", "M4 marked this task blocked and did not execute its capability.", dependencies=missing_dependencies)
                     continue
 
+                self.agent_team.start_task(agent_run_id, task.id)
                 template = next((cap for cap in self.registry.list_all_capabilities() if cap.id == task.capability_id), None)
                 if template is None or template.status != "active":
-                    raise BrainError(f"Brain selected unavailable capability: {task.capability_id}")
+                    error_message = f"Brain selected unavailable capability: {task.capability_id}"
+                    self.agent_team.fail_task(agent_run_id, task.id, error_message)
+                    unavailable_result = {
+                        "id": task.capability_id,
+                        "task_id": task.id,
+                        "instruction": task.instruction,
+                        "depends_on": list(task.depends_on),
+                        "capability_id": task.capability_id,
+                        "name": task.capability_id,
+                        "status": "failed",
+                        "summary": "The planned capability was unavailable at execution time.",
+                        "findings": [],
+                        "error": error_message,
+                        "reason": task.instruction,
+                    }
+                    results.append(unavailable_result)
+                    result_by_task[task.id] = unavailable_result
+                    continue
                 dependency_text = ""
                 if dependencies:
                     dependency_text = "\n\nCOMPLETED DEPENDENCY RESULTS (use as evidence; do not invent findings):\n" + json.dumps(dependencies, ensure_ascii=False, default=str)
@@ -539,25 +560,48 @@ class SpsAssistantService:
                     task_id=task.id,
                     adaptation=adaptation_record.to_dict(),
                 )
-                result = load_entry_point(template)(
-                    CapabilityContext(
-                        code=current,
-                        language=language,
-                        file_path=filename,
-                        project_path="",
-                        parameters=capability_params,
-                        metadata={
-                            "request": task_request,
-                            "task_instruction": task.instruction,
-                            "task_id": task.id,
-                            "depends_on": list(task.depends_on),
-                            "dependency_results": dependencies,
-                            "brain_reason": task.instruction,
-                            "conversation": history,
-                            "adaptation": adaptation_record.to_dict(),
-                        },
+                try:
+                    result = load_entry_point(template)(
+                        CapabilityContext(
+                            code=current,
+                            language=language,
+                            file_path=filename,
+                            project_path="",
+                            parameters=capability_params,
+                            metadata={
+                                "request": task_request,
+                                "task_instruction": task.instruction,
+                                "task_id": task.id,
+                                "depends_on": list(task.depends_on),
+                                "dependency_results": dependencies,
+                                "brain_reason": task.instruction,
+                                "conversation": history,
+                                "adaptation": adaptation_record.to_dict(),
+                            },
+                        )
                     )
-                )
+
+                except Exception as capability_error:  # noqa: BLE001
+                    error_message = f"{type(capability_error).__name__}: {capability_error}"
+                    self.agent_team.fail_task(agent_run_id, task.id, error_message)
+                    failed_result = {
+                        "id": template.id,
+                        "task_id": task.id,
+                        "instruction": task.instruction,
+                        "depends_on": list(task.depends_on),
+                        "capability_id": template.id,
+                        "name": template.name,
+                        "status": "failed",
+                        "summary": "The capability raised an execution error.",
+                        "findings": [],
+                        "error": error_message,
+                        "reason": task.instruction,
+                        "adaptation": adaptation_record.to_dict(),
+                    }
+                    results.append(failed_result)
+                    result_by_task[task.id] = failed_result
+                    trace("Capability execution", template.name, "Capability raised an exception.", "M4 recorded the failed task and will block its dependents.", capability_id=template.id, task_id=task.id, error=error_message)
+                    continue
                 task_result = {
                     "id": template.id,
                     "task_id": task.id,
@@ -574,6 +618,19 @@ class SpsAssistantService:
                 }
                 results.append(task_result)
                 result_by_task[task.id] = task_result
+                if result.success:
+                    self.agent_team.complete_task(
+                        agent_run_id,
+                        task.id,
+                        summary=result.summary,
+                        findings=list(result.findings or []),
+                    )
+                else:
+                    self.agent_team.fail_task(
+                        agent_run_id,
+                        task.id,
+                        result.error or result.summary or "Capability reported failure.",
+                    )
                 trace(
                     "Capability execution",
                     template.name,
