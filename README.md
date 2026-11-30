@@ -171,6 +171,10 @@ The web chat includes optional browser speech input (English and Urdu locale sel
 
 The web chat can retrieve a small number of relevant excerpts from earlier saved sessions and provide them to the Brain as historical context. Retrieval is local and dependency-free, using bounded lexical matching over saved conversation text; it does not merge old messages into the active transcript or claim semantic recall. The latest user request remains authoritative. Session data stays in the runtime data store and must not be committed to Git.
 
+## General assistant conversation
+
+The web chat routes ordinary non-code messages through a dedicated Brain conversation method. This preserves the user's current conversation, relevant Layer 4 project context, Layer 5 experience, prior-chat excerpts and explicitly saved personal memories, but does not invent or invoke a coding capability. M1–M6 still record the turn; M4 records that no source capability was needed, and M5 checks that the response is non-empty. Coding and project requests continue through M3's dependency-aware task planner and M4's registered capability executor. The conversational Brain path does not claim to browse, operate the computer or perform external actions.
+
 ## Mia M1–M6 agent team
 
 The conversational SPS service now coordinates six specialist roles through one persistent run/task board:
