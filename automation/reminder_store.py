@@ -114,11 +114,11 @@ class ReminderStore:
         date_pattern = r"(?P<when>\d{4}-\d{2}-\d{2}|today|tomorrow)"
         patterns = (
             re.compile(
-                rf"^(?:please\s+)?remind\s+me\s+(?:on\s+{date_pattern}\s+)?at\s+{time_pattern}\s+to\s+(?P<title>.+)$",
+                rf"^(?:please\s+)?remind\s+me\s+(?:(?:on\s+)?{date_pattern}\s+)?at\s+{time_pattern}\s+to\s+(?P<title>.+)$",
                 re.IGNORECASE,
             ),
             re.compile(
-                rf"^(?:please\s+)?remind\s+me\s+to\s+(?P<title>.+?)\s+(?:on\s+{date_pattern}\s+)?at\s+{time_pattern}$",
+                rf"^(?:please\s+)?remind\s+me\s+to\s+(?P<title>.+?)\s+(?:(?:on\s+)?{date_pattern}\s+)?at\s+{time_pattern}$",
                 re.IGNORECASE,
             ),
         )
