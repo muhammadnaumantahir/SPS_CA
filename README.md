@@ -171,6 +171,23 @@ The web chat includes optional browser speech input (English and Urdu locale sel
 
 The web chat can retrieve a small number of relevant excerpts from earlier saved sessions and provide them to the Brain as historical context. Retrieval is local and dependency-free, using bounded lexical matching over saved conversation text; it does not merge old messages into the active transcript or claim semantic recall. The latest user request remains authoritative. Session data stays in the runtime data store and must not be committed to Git.
 
+## Mia M1–M6 agent team
+
+The conversational SPS service now coordinates six specialist roles through one persistent run/task board:
+
+| Agent | Ownership |
+|---|---|
+| M1 Coordinator | Accepts the objective and scopes it against Software DNA |
+| M2 Memory & Context | Gathers active history, recalled conversations, Knowledge and Experience |
+| M3 Planner | Uses the replaceable Brain to produce the capability plan |
+| M4 Builder & Executor | Delegates planned work through registered capabilities and SPS execution boundaries |
+| M5 Reviewer & Verifier | Reviews reported capability outcomes and flags failed or empty results |
+| M6 Learning & Reflection | Records the outcome after the other stages reach a terminal state |
+
+The board persists task owner, dependencies, lifecycle status, timestamps, output/error summaries and a run status. An upstream failure blocks dependent work; M6 remains available for post-run reflection. The web UI exposes the latest and recent runs under **Agents**, backed by `GET /api/agents`. Runtime task data is local and excluded from Git.
+
+This is the first integrated orchestration milestone: the six roles are coordinated in-process around the existing Brain and SPS capability pipeline. They are not yet six independently hosted model processes, and M5's current review checks execution outcomes rather than claiming that external tests or full code-quality verification were run. Parallel delegation, resumable queued work and broader independent agent reasoning remain future work.
+
 ## Evidence and evaluation
 
 The growth evaluation assets exercise capability routing and autonomous evolution strategies. The scenario count is a benchmark parameter, not an architectural layer or lifecycle phase. The current benchmark contains 490 routing cases, 500 evolution-strategy cases and 10 lifecycle proof cases.
