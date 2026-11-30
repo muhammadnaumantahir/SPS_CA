@@ -61,5 +61,27 @@ async function loadAgents(){
     $('agentHistory').innerHTML='';
   }
 }
-function switchView(view){ state.view=view; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.side-nav').forEach(v=>v.classList.toggle('active',v.dataset.view===view)); const target=$(`view-${view}`); if(target) target.classList.add('active'); $('pageTitle').textContent=view[0].toUpperCase()+view.slice(1); closeSidebar(); if(view==='agents') loadAgents(); if(view==='architecture') loadArchitecture(); if(view==='capabilities') loadCapabilities(); if(view==='evolution') refreshEvolution(); }
-document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); });
+async function loadKnowledge(query=''){
+  try {
+    const data=await api('/api/knowledge?q='+encodeURIComponent(query));
+    const summary=data.summary||{};
+    $('knowledgeOverview').innerHTML=[
+      ['Indexed files',summary.indexed_files||0],
+      ['Declared symbols',summary.symbols||0],
+      ['Graph nodes',summary.nodes||0],
+      ['Relationships',summary.edges||0],
+      ['Changed this refresh',summary.changed_files||0]
+    ].map(item=>`<div class="stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('');
+    const matches=data.matches||[];
+    $('knowledgeResults').innerHTML=matches.length?matches.map(match=>{
+      const symbols=(match.symbols||[]).map(symbol=>`<span>${esc(symbol.kind||'symbol')} · ${esc(symbol.name||symbol.qualified_name||'')}</span>`).join('');
+      const imports=(match.imports||[]).map(esc).join(', ');
+      return `<article class="knowledge-file-card"><header><strong>${esc(match.path)}</strong><small>${esc(match.language||'unknown')} · ${esc((match.matched_terms||[]).join(', '))}</small></header><div class="symbol-chips">${symbols||'<span>No declared symbols found</span>'}</div>${imports?`<div class="imports">Imports: ${imports}</div>`:''}</article>`;
+    }).join(''):'<div class="empty-state">No matching source files or symbols. Try a function, class, module, or project term.</div>';
+  } catch(error) {
+    $('knowledgeOverview').innerHTML='';
+    $('knowledgeResults').innerHTML=`<div class="empty-state">${esc(error.message)}</div>`;
+  }
+}
+function switchView(view){ state.view=view; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.side-nav').forEach(v=>v.classList.toggle('active',v.dataset.view===view)); const target=$(`view-${view}`); if(target) target.classList.add('active'); $('pageTitle').textContent=view[0].toUpperCase()+view.slice(1); closeSidebar(); if(view==='agents') loadAgents(); if(view==='knowledge') loadKnowledge($('knowledgeQuery').value||''); if(view==='architecture') loadArchitecture(); if(view==='capabilities') loadCapabilities(); if(view==='evolution') refreshEvolution(); }
+document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; $('knowledgeForm').onsubmit=e=>{e.preventDefault();loadKnowledge($('knowledgeQuery').value||'');}; $('knowledgeRefresh').onclick=()=>loadKnowledge($('knowledgeQuery').value||''); $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); });
