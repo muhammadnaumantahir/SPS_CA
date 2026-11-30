@@ -264,11 +264,16 @@ class SpsAssistantService:
             self.agent_team.start_agent(agent_run_id, "M5")
             active_agent = "M5"
             review_summary = "PASS: All reported capability outcomes are successful." if success else "FINDINGS: Review found a failed capability outcome; the response must remain explicitly unsuccessful."
-            if changed and not current.strip():
+            rejected_empty_output = changed and not current.strip()
+            if rejected_empty_output:
                 success = False
                 review_summary = "FINDINGS: Review rejected an empty modified source result."
             self.agent_team.complete_agent(agent_run_id, "M5", review_summary)
-            assistant_message = self._assistant_message(plan.intent, plan.reasoning, results, changed, current, language)
+            assistant_message = (
+                "I rejected the proposed change because it produced an empty source result. No successful modification is being reported."
+                if rejected_empty_output
+                else self._assistant_message(plan.intent, plan.reasoning, results, changed, current, language)
+            )
             updated_conversation = [*history, {"role": "user", "content": request}, {"role": "assistant", "content": assistant_message}]
             self._record_experience(request=request, language=language, selected_capability=selected, success=success, outcome=assistant_message, elapsed=perf_counter() - start)
             self.agent_team.start_agent(agent_run_id, "M6")
