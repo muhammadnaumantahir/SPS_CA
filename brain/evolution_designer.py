@@ -56,7 +56,7 @@ class AICapabilityDesigner:
     def _validate_static_safety(source: str) -> None:
         tree = ast.parse(source)
         blocked_modules = {"subprocess", "socket", "requests", "urllib", "shutil", "ctypes"}
-        blocked_calls = {"eval", "exec", "compile", "__import__", "system", "popen", "remove", "unlink", "rmdir"}
+        blocked_calls = {"eval", "exec", "compile", "__import__", "open", "system", "popen", "remove", "unlink", "rmdir"}
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
