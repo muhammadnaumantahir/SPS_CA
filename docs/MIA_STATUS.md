@@ -15,13 +15,14 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Persistent chat sessions | JSON-backed session store | Runtime verification pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
-| M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states and M6 finalization | Lifecycle and service integration tests added; execution pending |
-| M3 task planning | Dependency-aware multi-task plan validated against registered canonical capabilities | Existing and new task-planner tests; execution pending |
-| M4 task execution | Ordered capability delegation; passes completed dependency results and blocks dependents of failed tasks | Compound-task integration test added; execution pending |
-| M5 result review | Reviews task outcomes and checks changed Python output with `ast.parse`; does not claim external tests were run | Syntax-review test added; execution pending |
+| M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states, M6 finalization and startup recovery for interrupted runs | Lifecycle, recovery and service integration tests added; execution pending |
+| M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies and capability intent permissions; generated capabilities require explicit registry allow-intent metadata | Task-planner validation tests added; execution pending |
+| M4 task execution | Ordered capability delegation; forwards summaries and structured findings, blocks dependent tasks, and returns original source on failed compound edits | Compound-task integration test added; execution pending |
+| M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
-| Agent dashboard | Recent M1–M6 run history and role/task statuses | Browser/API check pending |
+| Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
+| Agent dashboard | Recent M1–M6 run history and role/task statuses; interrupted runs are recovered at server startup | Browser/API check pending |
 | Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
 | Saved Memory dashboard | Save, search, inspect and delete personal memories | Browser/API check pending |
 
@@ -43,7 +44,7 @@ This is a coordinated in-process agent team. It is not yet six independently hos
 These areas must remain open until their implementation and evidence are available:
 
 1. Rich semantic memory (embeddings/vector retrieval, user identity model, memory consolidation and confidence/expiry controls).
-2. Independent and parallel M1–M6 workers, queued task leases, resumable runs, retries and recovery after process restart.
+2. Independent and parallel M1–M6 workers, queued task leases, resumable task execution and controlled retries. Interrupted runs are now detected at startup but are recorded as interrupted rather than automatically replayed.
 3. Stronger repository graph support (more language parsers, symbol resolution, call-site accuracy, cross-project indexing and incremental watch mode).
 4. Autonomous exploration, curiosity, scheduled research and proactive suggestions with user-configurable permissions and quiet hours.
 5. Fully local/offline speech-to-text and text-to-speech, wake-word detection and interruption handling.
