@@ -8,6 +8,7 @@ from core.assistant_service import SpsAssistantService
 from capabilities.base import CapabilityResult
 import core.assistant_service as assistant_service_module
 from memory.personal_memory import PersonalMemoryStore
+from automation.reminder_store import ReminderStore
 
 
 class FakeProvider:
@@ -90,6 +91,37 @@ def test_general_conversation_router_does_not_capture_coding_requests():
     assert not Brain.is_general_conversation_request("Build a website")
     assert not Brain.is_general_conversation_request("Please fix this bug")
     assert not Brain.is_general_conversation_request("What is wrong with this code?")
+
+
+
+def test_explicit_chat_reminder_is_saved_and_confirmed_by_mia(tmp_path: Path):
+    reminders = ReminderStore(tmp_path / "reminders.json")
+    provider = FakeProvider({"response": "This provider response should not be used for reminder confirmation."})
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+        reminder_store=reminders,
+    )
+
+    turn = service.run_turn(
+        request="Remind me tomorrow at 9:30 AM to review the Mia development status.",
+        code="",
+        language="unknown",
+        filename="main.py",
+        local_timezone="Asia/Karachi",
+    )
+
+    saved = reminders.list()
+    assert turn.success is True
+    assert turn.intent == "general_conversation"
+    assert len(saved) == 1
+    assert saved[0]["timezone"] == "Asia/Karachi"
+    assert saved[0]["title"] == "review the Mia development status"
+    assert "I've scheduled your reminder" in turn.assistant_message
+    assert turn.learning_context["explicit_reminder_created"]["id"] == saved[0]["id"]
+    assert [agent["status"] for agent in turn.agent_run["agents"]] == ["completed"] * 6
 
 
 def test_explicit_remember_message_is_saved_and_answered_in_general_chat(tmp_path: Path):
