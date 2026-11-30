@@ -44,3 +44,35 @@ def test_validate_rejects_capability_intent_mismatch():
         assert "not eligible" in str(exc)
     else:
         raise AssertionError("expected capability/intent mismatch to be rejected")
+
+def test_validate_rejects_unbounded_task_plans_and_oversized_instructions():
+    valid = {
+        "id": "task_001",
+        "instruction": "Inspect the function.",
+        "intent_class": "analysis",
+        "capability_id": "CAP-003",
+        "depends_on": [],
+    }
+    allowed = {f"CAP-{i:03d}" for i in range(1, 11)}
+
+    try:
+        BrainTaskPlanner._validate({"tasks": [dict(valid, id=f"task_{i:03d}") for i in range(13)]}, allowed_ids=allowed)
+    except ValueError as exc:
+        assert "12-task safety limit" in str(exc)
+    else:
+        raise AssertionError("expected oversized plan to be rejected")
+
+    try:
+        BrainTaskPlanner._validate({"tasks": [dict(valid, instruction="x" * 2001)]}, allowed_ids=allowed)
+    except ValueError as exc:
+        assert "exceeds 2000 characters" in str(exc)
+    else:
+        raise AssertionError("expected oversized task instruction to be rejected")
+
+    try:
+        BrainTaskPlanner._validate({"tasks": [dict(valid, id="../escape")]}, allowed_ids=allowed)
+    except ValueError as exc:
+        assert "task IDs" in str(exc)
+    else:
+        raise AssertionError("expected malformed task ID to be rejected")
+
