@@ -157,3 +157,11 @@ def test_agent_run_recovery_is_called_at_web_startup():
     source = Path("ui/web_app.py").read_text(encoding="utf-8")
     assert "agent_team.recover_interrupted_runs()" in source
 
+def test_agents_api_exposes_startup_recovery_summary():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert '"startup_recovery": agent_recovery' in source
+    assert "data.startup_recovery?.recovered_runs" in js
+    assert "Recovered at startup" in js
+
