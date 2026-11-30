@@ -38,7 +38,8 @@ def test_due_reminders_are_claimed_only_once(tmp_path):
 
     assert [item["id"] for item in first] == [due["id"]]
     assert store.claim_due(now=now) == []
-    assert store.list(status="pending")[0]["notified_at"] is not None
+    assert store.list(status="pending")[0]["claimed_at"] is not None
+    assert store.list(status="pending")[0]["notified_at"] is None
 
 
 def test_reminder_validates_timezone_and_requires_offset_aware_datetime(tmp_path):
@@ -123,4 +124,48 @@ def test_explicit_chat_reminder_accepts_action_before_day_phrase(tmp_path):
     assert reminder["title"] == "review the build"
     due_local = datetime.fromisoformat(reminder["due_at"]).astimezone(ZoneInfo("Asia/Karachi"))
     assert due_local == datetime(2026, 12, 1, 9, 30, tzinfo=ZoneInfo("Asia/Karachi"))
+
+def test_notification_acknowledgment_prevents_future_claims(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    reminder = store.create("Send the report", "2026-11-30T10:00:00+00:00")
+    now = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc)
+
+    claimed = store.claim_due(now=now)
+    assert claimed[0]["id"] == reminder["id"]
+    assert store.acknowledge_notification(reminder["id"]) is True
+    assert store.list()[0]["notified_at"] is not None
+    assert store.list()[0]["claimed_at"] is None
+    assert store.claim_due(now=now) == []
+
+
+def test_failed_notification_claim_can_be_released_and_retried(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    reminder = store.create("Retry this notification", "2026-11-30T10:00:00+00:00")
+    now = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc)
+
+    assert len(store.claim_due(now=now)) == 1
+    assert store.release_notification_claim(reminder["id"]) is True
+    retried = store.claim_due(now=now)
+    assert len(retried) == 1
+    assert retried[0]["id"] == reminder["id"]
+
+
+def test_stale_notification_claim_expires_after_five_minutes(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    reminder = store.create("Recover an expired claim", "2026-11-30T10:00:00+00:00")
+    first_time = datetime(2026, 11, 30, 11, 0, tzinfo=timezone.utc)
+    later_time = datetime(2026, 11, 30, 11, 6, tzinfo=timezone.utc)
+
+    assert len(store.claim_due(now=first_time)) == 1
+    retried = store.claim_due(now=later_time)
+    assert len(retried) == 1
+    assert retried[0]["id"] == reminder["id"]
+
+
+def test_notification_acknowledgment_rejects_completed_or_missing_reminder(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    reminder = store.create("Complete me", "2026-11-30T10:00:00+00:00")
+    assert store.complete(reminder["id"]) is True
+    assert store.acknowledge_notification(reminder["id"]) is False
+    assert store.release_notification_claim("missing") is False
 
