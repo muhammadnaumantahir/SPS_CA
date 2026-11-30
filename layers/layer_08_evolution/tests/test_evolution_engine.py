@@ -131,6 +131,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
         observed["tests"] = candidate_tests
         observed["timeout"] = timeout
         observed["repo_root"] = Path(env["SPS_CA_REPO_ROOT"])
+        observed["env_keys"] = set(env)
         assert cwd_path != project
         assert cwd_path.is_relative_to(tmp_path)
         assert candidate_tests.is_relative_to(cwd_path)
@@ -151,6 +152,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
     assert result.tests_run == 1
     assert observed["timeout"] == 120
     assert observed["repo_root"] == observed["cwd"]
+    assert observed["env_keys"] <= {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC", "SPS_CA_REPO_ROOT", "PYTHONPATH", "PYTHONIOENCODING"}
     assert (generated / "capability.py").read_text(encoding="utf-8") == "VALUE = 1\n"
     assert "not an OS-level network/filesystem sandbox" in result.output
 
