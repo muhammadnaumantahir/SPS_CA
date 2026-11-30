@@ -184,13 +184,13 @@ The conversational SPS service now coordinates six specialist roles through one 
 | M1 Coordinator | Accepts the objective and scopes it against Software DNA |
 | M2 Memory & Context | Gathers active history, recalled conversations, Knowledge and Experience |
 | M3 Planner | Uses the replaceable Brain task planner to decompose requests into ordered, dependency-aware tasks |
-| M4 Builder & Executor | Executes validated tasks sequentially through registered capabilities and passes completed dependency results forward |
+| M4 Builder & Executor | Executes validated tasks sequentially through registered capabilities, persists each subtask's lifecycle and passes completed dependency results forward |
 | M5 Reviewer & Verifier | Reviews task outcomes, rejects empty results and runs a Python AST syntax preflight on changed Python source |
 | M6 Learning & Reflection | Records the outcome after the other stages reach a terminal state |
 
 The board persists task owner, dependencies, lifecycle status, timestamps, output/error summaries and a run status. An upstream failure blocks dependent work; M6 remains available for post-run reflection. The web UI exposes the latest and recent runs under **Agents**, backed by `GET /api/agents`. Runtime task data is local and excluded from Git.
 
-M1–M6 are coordinated in-process around the existing Brain and SPS capability pipeline. M3 creates a dependency-validated multi-task plan; M4 passes completed dependency outputs to later tasks and blocks tasks whose prerequisites failed. Failed compound edits return the original working source. M5 performs a Python AST syntax preflight when changed Python source is returned, but does not run external project tests. The roles are not yet six independently hosted model processes; parallel delegation, resumable queued work and broader independent agent reasoning remain future work.
+M1–M6 are coordinated in-process around the existing Brain and SPS capability pipeline. M3 creates a dependency-validated multi-task plan; M4 passes completed dependency outputs to later tasks and blocks tasks whose prerequisites failed. Failed compound edits return the original working source. M5 performs a Python AST syntax preflight when changed Python source is returned, but does not run external project tests. M4 task records are stored inside the persistent agent run and exposed in the Agents dashboard; startup recovery marks interrupted subtasks failed/blocked rather than replaying an uncertain capability call. The roles are not yet six independently hosted model processes; parallel delegation, safe checkpoint-based resume and broader independent agent reasoning remain future work.
 
 ## Layer 4 code knowledge graph
 
