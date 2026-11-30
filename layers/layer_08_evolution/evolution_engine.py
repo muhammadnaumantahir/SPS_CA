@@ -549,55 +549,11 @@ def {names[2]}():
         min_occurrences: int = DEFAULT_MIN_OCCURRENCES,
         project_root: str = ".",
     ) -> Optional[EvolutionRecord]:
-        triggers = self.get_trigger_patterns(experience_log, min_occurrences)
-        if not triggers:
-            return None
-
-        trigger = triggers[0]
-        plan = self.plan_new_capability(trigger)
-        files = self.generate_capability_code(plan)
-        self.implement_capability(plan, files)
-        test_result = self.test_capability(plan.capability_id, project_root=project_root)
-
-        governance_decision_id = None
-        governance_decision_status = None
-        if self.governance_gate is not None:
-            module_dir = self.generated_dir / _module_name(plan.capability_id)
-            decision = self.governance_gate.make_decision(
-                change_id=f"evolution_{plan.capability_id}",
-                change_type=ChangeType.EVOLUTION,
-                change_description=plan.description,
-                affected_files=[
-                    str(module_dir / "capability.py"),
-                    str(module_dir / "tests.py"),
-                    str(module_dir / "metadata.json"),
-                ],
-                related_capabilities=[plan.capability_id],
-            )
-            governance_decision_id = decision.id
-            governance_decision_status = decision.decision
-
-        registered = self.register_capability(
-            plan,
-            files,
-            test_result,
-            governance_decision_status,
+        """Fail closed; use the controlled Layer-8 package export instead."""
+        raise EvolutionError(
+            "Direct evolution cycles are disabled. Use "
+            "ControlledEvolutionEngine.run_evolution_cycle() instead."
         )
-        record = EvolutionRecord(
-            capability_id=plan.capability_id,
-            trigger_pattern=trigger.pattern,
-            trigger_task_ids=trigger.trigger_task_ids,
-            test_result=test_result,
-            governance_decision_id=governance_decision_id,
-            registered=registered,
-            commit_message=self.build_commit_message(
-                plan,
-                test_result,
-                governance_decision_id,
-            ),
-        )
-        self._save_record(record)
-        return record
 
     def _save_record(self, record: EvolutionRecord) -> None:
         self.evaluation_dir.mkdir(parents=True, exist_ok=True)
