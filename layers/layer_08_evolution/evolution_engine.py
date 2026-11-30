@@ -496,28 +496,16 @@ def {names[2]}():
         test_result: TestRunResult,
         governance_decision_status: Optional[DecisionStatus] = None,
     ) -> bool:
-        if (
-            not test_result.passed
-            or not test_result.meets_coverage_gate
-            or governance_decision_status == DecisionStatus.REJECTED
-        ):
-            return False
+        """Prevent legacy, ungated writes to the old top-level registry format.
 
-        registry: dict = {}
-        if self.registry_path.exists():
-            try:
-                registry = json.loads(self.registry_path.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                registry = {}
-
-        entry = dict(files.metadata)
-        entry["test_coverage"] = test_result.coverage_percent
-        registry[plan.capability_id] = entry
-        self.registry_path.parent.mkdir(parents=True, exist_ok=True)
-        self.registry_path.write_text(
-            json.dumps(registry, indent=2) + "\n", encoding="utf-8"
+        Active Layer-8 callers must use ControlledEvolutionEngine.promote_candidate,
+        which enforces static checks, validation, DNA, governance, rollback and
+        canonical Layer-9 registration.
+        """
+        raise EvolutionError(
+            "Direct capability registration is disabled. Use "
+            "ControlledEvolutionEngine.promote_candidate() for governed promotion."
         )
-        return True
 
     def develop_capability_for_gap(
         self,
@@ -526,27 +514,11 @@ def {names[2]}():
         project_root: str = ".",
         governance_decision_status: Optional[DecisionStatus] = None,
     ) -> Dict[str, Any]:
-        files = self.generate_capability_code(plan)
-        module_dir = self.implement_capability(plan, files)
-        result = self.test_capability(plan.capability_id, project_root=project_root)
-        registered = self.register_capability(
-            plan,
-            files,
-            result,
-            governance_decision_status=governance_decision_status,
+        """Fail closed; capability development requires the controlled Layer-8 engine."""
+        raise EvolutionError(
+            "Direct capability development is disabled. Use "
+            "ControlledEvolutionEngine.develop_capability_for_gap() instead."
         )
-        return {
-            "capability_id": plan.capability_id,
-            "module_dir": str(module_dir),
-            "implemented": True,
-            "test_result": {
-                "passed": result.passed,
-                "tests_run": result.tests_run,
-                "tests_failed": result.tests_failed,
-                "coverage_percent": result.coverage_percent,
-            },
-            "registered": registered,
-        }
 
     def build_commit_message(
         self,
