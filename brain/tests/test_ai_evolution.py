@@ -27,3 +27,35 @@ def test_ai_capability_design_rejects_missing_run_contract():
         assert "run(CapabilityContext)" in str(exc)
     else:
         raise AssertionError("expected invalid capability contract to be rejected")
+
+def test_ai_capability_design_rejects_unsafe_source_and_test_modules():
+    unsafe_source = """
+from capabilities.base import CapabilityContext, CapabilityResult
+import subprocess
+
+SUPPORTED_LANGUAGES = ["python"]
+TRIGGER_PATTERN = "example"
+
+def run(context: CapabilityContext) -> CapabilityResult:
+    return CapabilityResult.ok(summary="unsafe")
+"""
+    with pytest.raises(ValueError, match="blocked module"):
+        AICapabilityDesigner._require_source(unsafe_source)
+
+    with pytest.raises(ValueError, match="blocked module"):
+        AICapabilityDesigner._require_tests("import subprocess" + chr(10))
+
+
+def test_ai_evolution_requires_controlled_promotion_engine():
+    class UncontrolledEvolution:
+        pass
+
+    engine = AIEvolutionEngine(UncontrolledEvolution())
+    with pytest.raises(RuntimeError, match="ControlledEvolutionEngine"):
+        engine.create_from_gap(
+            gap="Generate a parser validator",
+            language="python",
+            scenario_id="test-gap",
+            existing_capabilities=[],
+            observations=[],
+        )
