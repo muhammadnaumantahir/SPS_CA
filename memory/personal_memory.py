@@ -109,6 +109,17 @@ class PersonalMemoryStore:
             self._save(data)
             return record
 
+    @staticmethod
+    def is_explicit_chat_request(message: str) -> bool:
+        """Return whether a message uses a clear remember/save command."""
+        text = str(message or "").strip()
+        patterns = (
+            r"^(?:please\s+)?remember\s+(?:that|my|i|we|our|this)\s+.+$",
+            r"^(?:please\s+)?keep\s+in\s+mind\s+that\s+.+$",
+            r"^(?:please\s+)?save\s+(?:this\s+)?memory\s*:\s*.+$",
+        )
+        return any(re.match(pattern, text, re.IGNORECASE | re.DOTALL) for pattern in patterns)
+
     def save_explicit_chat_request(self, message: str) -> dict[str, Any] | None:
         """Save only clearly phrased user instructions to remember a fact.
 
