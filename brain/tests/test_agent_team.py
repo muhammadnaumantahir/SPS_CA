@@ -74,3 +74,18 @@ def test_agent_tasks_cannot_be_completed_before_start(tmp_path):
         assert False, "an unstarted task cannot be completed"
     except AgentTeamError as exc:
         assert "cannot complete from pending" in str(exc)
+
+
+def test_negative_review_marks_run_completed_with_findings(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("Apply and review a code change")
+    run_id = run["run_id"]
+
+    for agent_id in ("M1", "M2", "M3", "M4"):
+        _finish(team, run_id, agent_id)
+    team.start_agent(run_id, "M5")
+    team.complete_agent(run_id, "M5", "FINDINGS: A capability reported failure.")
+    _finish(team, run_id, "M6")
+
+    assert team.finish_run(run_id)["status"] == "completed_with_findings"
+
