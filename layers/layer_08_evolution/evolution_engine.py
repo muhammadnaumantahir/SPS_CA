@@ -321,24 +321,12 @@ def run(context: CapabilityContext) -> CapabilityResult:
         supported_example = examples.get(trigger, "def process(value):\n    return value\n")
         tests_code = f'''"""Tests for {plan.capability_id}."""
 
-from pathlib import Path
-import importlib.util
-import os
-import sys
-
-REPO_ROOT = os.environ.get("SPS_CA_REPO_ROOT")
-if REPO_ROOT and REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
-
-_MODULE_PATH = Path(__file__).with_name("capability.py")
-_SPEC = importlib.util.spec_from_file_location("generated_capability_under_test", _MODULE_PATH)
-_MODULE = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_MODULE)
-run = _MODULE.run
+from capabilities.base import CapabilityContext
+from capabilities.generated.{_module_name(plan.capability_id)}.capability import run
 
 
 def {names[0]}():
-    result = run(_MODULE.CapabilityContext(code={supported_example!r}, language={primary_language!r}))
+    result = run(CapabilityContext(code={supported_example!r}, language={primary_language!r}))
     assert result.success
     assert result.modified_code
     assert result.modified_code != {supported_example!r}
@@ -346,12 +334,12 @@ def {names[0]}():
 
 
 def {names[1]}():
-    result = run(_MODULE.CapabilityContext(code="", language={primary_language!r}))
+    result = run(CapabilityContext(code="", language={primary_language!r}))
     assert not result.success
 
 
 def {names[2]}():
-    result = run(_MODULE.CapabilityContext(code="some code", language="__unsupported__"))
+    result = run(CapabilityContext(code="some code", language="__unsupported__"))
     assert result.success
     assert result.modified_code is None
 '''
