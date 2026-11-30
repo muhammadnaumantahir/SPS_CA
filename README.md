@@ -188,6 +188,12 @@ The board persists task owner, dependencies, lifecycle status, timestamps, outpu
 
 This is the first integrated orchestration milestone: the six roles are coordinated in-process around the existing Brain and SPS capability pipeline. They are not yet six independently hosted model processes, and M5's current review checks execution outcomes rather than claiming that external tests or full code-quality verification were run. Parallel delegation, resumable queued work and broader independent agent reasoning remain future work.
 
+## Layer 4 code knowledge graph
+
+The web runtime maintains an incremental source index at `runtime/code_graph.json`. It indexes supported Python, JavaScript, TypeScript, Java, Go and C# files; records file and declaration nodes; and builds lightweight `defines`, `imports` and name-based `calls` relationships. It skips generated/runtime, dependency, hidden and private folders, bounds file and graph size, and stores only source metadata/symbols rather than source contents. Indexed files are never executed.
+
+The conversational M2 context agent refreshes the graph and supplies a small ranked set of relevant file/symbol matches to the Brain as Layer 4 Knowledge context. The **Code knowledge** view allows searching indexed paths and symbols. The API is `GET /api/knowledge?q=...`. This is a lightweight static index, not yet a full semantic/vector database, language-server-grade call graph or live IDE index.
+
 ## Evidence and evaluation
 
 The growth evaluation assets exercise capability routing and autonomous evolution strategies. The scenario count is a benchmark parameter, not an architectural layer or lifecycle phase. The current benchmark contains 490 routing cases, 500 evolution-strategy cases and 10 lifecycle proof cases.
