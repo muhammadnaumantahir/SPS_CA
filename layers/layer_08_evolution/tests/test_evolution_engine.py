@@ -217,6 +217,9 @@ def test_base_evolution_engine_cannot_register_or_develop_without_controlled_gat
         engine.register_capability(plan, files, result)
     with pytest.raises(EvolutionError, match="Direct capability development is disabled"):
         engine.develop_capability_for_gap(plan, project_root=str(tmp_path))
+    with pytest.raises(EvolutionError, match="Direct evolution cycles are disabled"):
+        engine.run_evolution_cycle(_log(3), project_root=str(tmp_path))
 
     assert (tmp_path / "registry.json").exists() is False
+    assert (tmp_path / "generated").exists() is False
 
