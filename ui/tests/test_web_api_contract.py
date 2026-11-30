@@ -20,7 +20,7 @@ def test_navigation_removes_overview_and_keeps_core_views():
 
     assert 'data-view="overview"' not in html
     assert 'id="view-overview"' not in html
-    for view in ("chat", "agents", "knowledge", "architecture", "capabilities", "evolution"):
+    for view in ("chat", "agents", "knowledge", "memory", "architecture", "capabilities", "evolution"):
         assert f'data-view="{view}"' in html
         assert f'id="view-{view}"' in html
 
@@ -110,4 +110,21 @@ def test_agent_and_code_knowledge_api_contracts_are_exposed():
     assert 'id="view-knowledge"' in html
     assert "async function loadAgents()" in js
     assert "async function loadKnowledge(query='')" in js
+
+def test_personal_memory_api_and_user_controls_are_exposed():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert 'path == "/api/memories"' in source
+    assert 'personal_memories.add(' in source
+    assert 'personal_memories.search(query, limit=100)' in source
+    assert 'path.startswith("/api/memories/")' in source
+    assert 'personal_memories.delete(memory_id)' in source
+    assert 'id="view-memory"' in html
+    assert 'id="memoryForm"' in html
+    assert 'id="memorySearch"' in html
+    assert "async function saveMemory(event)" in js
+    assert "async function deleteMemory(id)" in js
+    assert "async function loadMemories(query='')" in js
 
