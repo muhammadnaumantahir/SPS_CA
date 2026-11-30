@@ -8,6 +8,7 @@ Brain and SPS layer boundaries.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -110,6 +111,7 @@ class MiaAgentTeam:
             "created_at": now,
             "updated_at": now,
             "version": 1,
+            "tasks": [],
             "agents": [
                 {
                     **spec,
@@ -245,6 +247,146 @@ class MiaAgentTeam:
     def fail_agent(self, run_id: str, agent_id: str, error: str) -> dict[str, Any]:
         return self._mutate(run_id, agent_id, "fail", error)
 
+    def record_task_plan(self, run_id: str, tasks: list[dict[str, Any]]) -> dict[str, Any]:
+        """Persist M3's validated task breakdown as individually owned M4 work."""
+        if not isinstance(tasks, list) or len(tasks) > 12:
+            raise AgentTeamError("M3 task plan must contain at most 12 tasks.")
+        prepared: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for raw in tasks:
+            if not isinstance(raw, dict):
+                raise AgentTeamError("M3 task plan contains a malformed task.")
+            task_id = str(raw.get("task_id") or raw.get("id") or "").strip()
+            instruction = str(raw.get("instruction") or raw.get("reason") or "").strip()
+            capability_id = str(raw.get("capability_id") or "").strip()
+            dependencies = raw.get("depends_on", [])
+            if not task_id or len(task_id) > 64 or not re.fullmatch(r"[A-Za-z0-9_-]+", task_id):
+                raise AgentTeamError("M3 task IDs must be short and use letters, numbers, underscores or hyphens.")
+            if task_id in seen or not instruction or len(instruction) > 2000 or not capability_id:
+                raise AgentTeamError(f"M3 task {task_id} has duplicate identity or invalid task details.")
+            if not isinstance(dependencies, list) or any(not isinstance(dep, str) for dep in dependencies):
+                raise AgentTeamError(f"M3 task {task_id} has an invalid dependency list.")
+            if any(dep not in seen for dep in dependencies):
+                raise AgentTeamError(f"M3 task {task_id} depends on a missing or later task.")
+            seen.add(task_id)
+            prepared.append({
+                "task_id": task_id,
+                "capability_id": capability_id[:80],
+                "instruction": instruction,
+                "depends_on": list(dict.fromkeys(dependencies)),
+                "assigned_to": "M4",
+                "status": "pending",
+                "started_at": None,
+                "completed_at": None,
+                "summary": None,
+                "findings": [],
+                "error": None,
+            })
+        with self._lock:
+            data = self._load()
+            run = next((item for item in reversed(data["runs"]) if item.get("run_id") == run_id), None)
+            if run is None:
+                raise AgentTeamError(f"Unknown agent run: {run_id}")
+            if run.get("tasks"):
+                raise AgentTeamError("An M3 task plan has already been recorded for this run.")
+            run["tasks"] = prepared
+            run["updated_at"] = self._now()
+            run["version"] = int(run.get("version", 0)) + 1
+            self._save(data)
+            return run
+
+    def _mutate_task(
+        self,
+        run_id: str,
+        task_id: str,
+        transition: str,
+        *,
+        summary: str = "",
+        error: str = "",
+        findings: list[Any] | None = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            data = self._load()
+            run = next((item for item in reversed(data["runs"]) if item.get("run_id") == run_id), None)
+            if run is None:
+                raise AgentTeamError(f"Unknown agent run: {run_id}")
+            task = next((item for item in run.get("tasks", []) if item.get("task_id") == task_id), None)
+            if task is None:
+                raise AgentTeamError(f"Unknown M4 task: {task_id}")
+            now = self._now()
+            if task.get("assigned_to") != "M4":
+                raise AgentTeamError(f"M4 does not own task {task_id}.")
+
+            if transition == "start":
+                if task["status"] != "pending":
+                    raise AgentTeamError(f"Task {task_id} cannot start from {task['status']}.")
+                dependencies = {
+                    item["task_id"]: item["status"]
+                    for item in run.get("tasks", [])
+                }
+                incomplete = [dep for dep in task.get("depends_on", []) if dependencies.get(dep) != "completed"]
+                if incomplete:
+                    raise AgentTeamError(f"Task {task_id} is waiting for dependencies: {', '.join(incomplete)}.")
+                task["status"] = "running"
+                task["started_at"] = now
+            elif transition == "complete":
+                if task["status"] != "running":
+                    raise AgentTeamError(f"Task {task_id} cannot complete from {task['status']}.")
+                task["status"] = "completed"
+                task["completed_at"] = now
+                task["summary"] = str(summary or "")[:1200]
+                task["findings"] = list(findings or [])[:20]
+            elif transition in {"fail", "block"}:
+                allowed_states = {"pending", "running"} if transition == "fail" else {"pending"}
+                if task["status"] not in allowed_states:
+                    raise AgentTeamError(f"Task {task_id} cannot {transition} from {task['status']}.")
+                task["status"] = "failed" if transition == "fail" else "blocked"
+                task["completed_at"] = now
+                task["error"] = str(error or ("Task failed." if transition == "fail" else "Task was blocked."))[:1200]
+                self._block_task_dependents(run, task_id, task["error"])
+            else:
+                raise AgentTeamError(f"Unsupported M4 task transition: {transition}")
+
+            run["updated_at"] = now
+            run["version"] = int(run.get("version", 0)) + 1
+            self._save(data)
+            return run
+
+    @staticmethod
+    def _block_task_dependents(run: dict[str, Any], failed_task_id: str, reason: str) -> None:
+        blocked = {failed_task_id}
+        changed = True
+        while changed:
+            changed = False
+            for task in run.get("tasks", []):
+                if task.get("status") != "pending":
+                    continue
+                if any(dep in blocked for dep in task.get("depends_on", [])):
+                    task["status"] = "blocked"
+                    task["completed_at"] = MiaAgentTeam._now()
+                    task["error"] = f"Blocked by failed prerequisite: {reason}"[:1200]
+                    blocked.add(task["task_id"])
+                    changed = True
+
+    def start_task(self, run_id: str, task_id: str) -> dict[str, Any]:
+        return self._mutate_task(run_id, task_id, "start")
+
+    def complete_task(
+        self,
+        run_id: str,
+        task_id: str,
+        *,
+        summary: str = "",
+        findings: list[Any] | None = None,
+    ) -> dict[str, Any]:
+        return self._mutate_task(run_id, task_id, "complete", summary=summary, findings=findings)
+
+    def fail_task(self, run_id: str, task_id: str, error: str) -> dict[str, Any]:
+        return self._mutate_task(run_id, task_id, "fail", error=error)
+
+    def block_task(self, run_id: str, task_id: str, error: str) -> dict[str, Any]:
+        return self._mutate_task(run_id, task_id, "block", error=error)
+
     def recover_interrupted_runs(self) -> dict[str, int]:
         """Close runs left active by a process restart and preserve an M6 audit result.
 
@@ -262,6 +404,20 @@ class MiaAgentTeam:
                 if run.get("status") != "running":
                     continue
                 run_changed = False
+                for item in run.get("tasks", []):
+                    if item.get("status") not in {"running", "pending"}:
+                        continue
+                    interrupted_task = item.get("status") == "running"
+                    item["status"] = "failed" if interrupted_task else "blocked"
+                    item["completed_at"] = now
+                    item["error"] = (
+                        "Task execution was interrupted by a server restart; submit the objective again to retry."
+                        if interrupted_task
+                        else "Task was not started before the server restart."
+                    )
+                    self._block_task_dependents(run, item["task_id"], item["error"])
+                    run_changed = True
+
                 for task in run.get("agents", []):
                     if task.get("finalizer") or task.get("status") not in {"running", "pending"}:
                         continue
