@@ -194,6 +194,10 @@ The web runtime maintains an incremental source index at `runtime/code_graph.jso
 
 The conversational M2 context agent refreshes the graph and supplies a small ranked set of relevant file/symbol matches to the Brain as Layer 4 Knowledge context. The **Code knowledge** view allows searching indexed paths and symbols. The API is `GET /api/knowledge?q=...`. This is a lightweight static index, not yet a full semantic/vector database, language-server-grade call graph or live IDE index.
 
+## User-controlled personal memory
+
+Mia has a separate local personal-memory store at `runtime/personal_memories.json`. Users can deliberately save preferences, project facts, goals, workflows, environment details and other facts from the **Saved Memory** view, search the saved entries, and delete them. The service does not automatically promote every chat message into a personal fact. M2 retrieves a bounded set of relevant saved records alongside prior-chat excerpts and supplies them to the Brain as historical context. The API supports `GET /api/memories`, `POST /api/memories` and `DELETE /api/memories/{id}`. Runtime memory files are excluded from Git.
+
 ## Evidence and evaluation
 
 The growth evaluation assets exercise capability routing and autonomous evolution strategies. The scenario count is a benchmark parameter, not an architectural layer or lifecycle phase. The current benchmark contains 490 routing cases, 500 evolution-strategy cases and 10 lifecycle proof cases.
