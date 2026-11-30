@@ -20,7 +20,7 @@ from layers.layer_02_governance.models import DecisionStatus
 from layers.capability_registry import CapabilityRegistryManager
 
 from .evolution_engine import EvolutionEngine as BaseEvolutionEngine
-from .models import CapabilityPlan, GeneratedCapabilityFiles
+from .models import CapabilityPlan, EvolutionRecord, GeneratedCapabilityFiles, TestRunResult
 
 FIRST_GENERATED_NUMBER = 11
 
@@ -226,6 +226,7 @@ Contract:
         self._validate_candidate_source(files.capability_code)
         self._validate_candidate_tests(files.tests_code)
         module_dir = self.implement_capability(plan, files)
+        decision = None
         try:
             result = self.test_capability(plan.capability_id, project_root=project_root)
             if governance_decision_status is None:
@@ -281,6 +282,7 @@ Contract:
                     },
                     "generation_method": files.metadata.get("generation_method", "brain_candidate"),
                     "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
+                    "governance_decision_id": decision.id if decision is not None else None,
                 }
 
             metadata = dict(files.metadata)
@@ -311,11 +313,45 @@ Contract:
                 },
                 "generation_method": files.metadata.get("generation_method", "brain_candidate"),
                 "validation_boundary": "disposable_project_copy_with_timeout; not OS-level network/filesystem isolation",
+                "governance_decision_id": decision.id if decision is not None else None,
             }
         except Exception:
             shutil.rmtree(module_dir, ignore_errors=True)
             raise
 
+    def run_evolution_cycle(
+        self,
+        experience_log,
+        min_occurrences: int = 3,
+        project_root: str = ".",
+    ) -> Optional[EvolutionRecord]:
+        """Run a repeated-failure growth cycle through controlled promotion."""
+        triggers = self.get_trigger_patterns(experience_log, min_occurrences)
+        if not triggers:
+            return None
+
+        trigger = triggers[0]
+        plan = self.plan_new_capability(trigger)
+        outcome = self.develop_capability_for_gap(plan, project_root=project_root)
+        test_data = outcome.get("test_result", {})
+        test_result = TestRunResult(
+            passed=bool(test_data.get("passed")),
+            tests_run=int(test_data.get("tests_run", 0) or 0),
+            tests_failed=int(test_data.get("tests_failed", 0) or 0),
+            coverage_percent=test_data.get("coverage_percent"),
+        )
+        governance_decision_id = outcome.get("governance_decision_id")
+        record = EvolutionRecord(
+            capability_id=plan.capability_id,
+            trigger_pattern=trigger.pattern,
+            trigger_task_ids=list(trigger.trigger_task_ids),
+            test_result=test_result,
+            governance_decision_id=governance_decision_id,
+            registered=bool(outcome.get("registered")),
+            commit_message=self.build_commit_message(plan, test_result, governance_decision_id),
+        )
+        self._save_record(record)
+        return record
     def develop_capability_for_gap(
         self,
         plan: CapabilityPlan,
