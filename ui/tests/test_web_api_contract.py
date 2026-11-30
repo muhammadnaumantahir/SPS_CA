@@ -140,3 +140,20 @@ def test_failed_chat_turns_are_persisted_with_their_assistant_explanation():
     assert 'if not turn.success:' in persistence_path
     assert 'turn.error or payload.get("error", "")' in persistence_path
 
+def test_chat_ui_keeps_recorded_failed_turns_when_api_returns_422():
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    send_start = js.index("async function send(){")
+    send_end = js.index("\nlet activeRecognition", send_start)
+    send_source = js[send_start:send_end]
+
+    assert "const response=await fetch('/api/chat'" in send_source
+    assert "response.ok" in send_source
+    assert "Array.isArray(d.conversation)" in send_source
+    assert "state.conversation=(d.conversation||[])" in send_source
+    assert "last.turnData=d" in send_source
+
+
+def test_agent_run_recovery_is_called_at_web_startup():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    assert "agent_team.recover_interrupted_runs()" in source
+
