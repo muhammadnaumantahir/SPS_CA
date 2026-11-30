@@ -18,7 +18,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
 | M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states, M6 finalization and startup recovery for interrupted runs | Lifecycle, recovery and service integration tests added; execution pending |
-| M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies and capability intent permissions; generated capabilities require explicit registry allow-intent metadata | Task-planner validation tests added; execution pending |
+| M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies and capability intent permissions; generated capabilities require explicit allow-intent metadata | Planner and registry-migration tests added; execution pending |
 | M4 task execution | Ordered capability delegation; forwards summaries and structured findings, blocks dependent tasks, and returns original source on failed compound edits | Compound-task integration test added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
@@ -73,6 +73,7 @@ Run these focused checks first:
 ```bash
 pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py
 pytest -q automation/tests/test_reminder_store.py
+pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/capability_registry/tests/test_models.py
 pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
 pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
 ```
