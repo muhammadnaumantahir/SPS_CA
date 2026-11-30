@@ -213,6 +213,7 @@ The Colab notebook is `notebooks/sps_ca_evolution_benchmark.ipynb`.
 
 ## Documentation map
 
+- [`docs/MIA_STATUS.md`](docs/MIA_STATUS.md) — current Mia implementation, open development and verification status
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — ten-layer architecture and Brain boundary
 - [`docs/PIPELINE.md`](docs/PIPELINE.md) — canonical runtime sequencing and growth decision
 - [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) — capability registry, lifecycle and naming rules
