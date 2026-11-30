@@ -6,8 +6,8 @@ from pathlib import Path
 
 from layers.layer_05_experience.experience_log import ExperienceLog
 from layers.layer_05_experience.models import Task
-from layers.layer_08_evolution.evolution_engine import EvolutionEngine
-from layers.layer_08_evolution.models import EvolutionTrigger
+from layers.layer_08_evolution.evolution_engine import EvolutionEngine, EvolutionError
+from layers.layer_08_evolution.models import EvolutionTrigger, GeneratedCapabilityFiles, TestRunResult
 
 
 def _log(count: int = 3) -> ExperienceLog:
@@ -191,4 +191,30 @@ def test_deterministic_generated_tests_use_direct_package_imports(tmp_path: Path
     assert "importlib" not in files.tests_code
     assert "subprocess" not in files.tests_code
     assert "pathlib" not in files.tests_code
+
+def test_base_evolution_engine_cannot_register_or_develop_without_controlled_gate(tmp_path: Path):
+    engine = EvolutionEngine(
+        generated_dir=str(tmp_path / "generated"),
+        seeds_dir=str(tmp_path / "seeds"),
+        registry_path=str(tmp_path / "registry.json"),
+    )
+    plan = engine.plan_capability_for_gap(
+        task_description="Fix the parser bug.",
+        language="python",
+        reason="No current skill handles this fix.",
+    )
+    files = GeneratedCapabilityFiles(
+        capability_code="",
+        tests_code="",
+        metadata={"id": plan.capability_id, "generated": True},
+        readme="",
+    )
+    result = TestRunResult(passed=True, tests_run=1, tests_failed=0, coverage_percent=99.0)
+
+    with pytest.raises(EvolutionError, match="Direct capability registration is disabled"):
+        engine.register_capability(plan, files, result)
+    with pytest.raises(EvolutionError, match="Direct capability development is disabled"):
+        engine.develop_capability_for_gap(plan, project_root=str(tmp_path))
+
+    assert (tmp_path / "registry.json").exists() is False
 
