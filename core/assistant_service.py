@@ -10,8 +10,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Optional
+from pathlib import Path
 
 from brain import Brain, BrainError
+from brain.agent_team import AgentTeamError, MiaAgentTeam
 from capabilities.base import CapabilityContext
 from capabilities.seed_registry import load_entry_point
 from experience.evolution_trace import EvolutionTraceStore
@@ -40,6 +42,7 @@ class AssistantTurn:
     conversation: list[dict[str, Any]] = field(default_factory=list)
     learning_context: dict[str, Any] = field(default_factory=dict)
     trace: dict[str, Any] = field(default_factory=dict)
+    agent_run: dict[str, Any] = field(default_factory=dict)
     success: bool = False
     error: Optional[str] = None
     elapsed_ms: float = 0.0
@@ -58,6 +61,7 @@ class AssistantTurn:
             "conversation": self.conversation,
             "learning_context": self.learning_context,
             "trace": self.trace,
+            "agent_run": self.agent_run,
             "success": self.success,
             "error": self.error,
             "elapsed_ms": round(self.elapsed_ms, 2),
@@ -75,6 +79,7 @@ class SpsAssistantService:
         provider: Optional[Any] = None,
         model: str = "",
         timeout_seconds: float = 120.0,
+        agent_team: Optional[MiaAgentTeam] = None,
     ) -> None:
         self.registry = CapabilityRegistryManager(registry_path)
         self.experience = ExperienceLog.load_from_json(experience_path)
@@ -87,6 +92,7 @@ class SpsAssistantService:
         self.adaptation = Adaptation()
         self.brain = Brain(provider=provider, model=model, timeout_seconds=timeout_seconds)
         self.timeout_seconds = timeout_seconds
+        self.agent_team = agent_team or MiaAgentTeam(Path(experience_path).parent / "agent_runs.json")
         self.dna = SoftwareDNA()
         self.trace_store = EvolutionTraceStore()
         self.optimization_cycles = OptimizationCycleService(experience=self.experience)
@@ -144,13 +150,45 @@ class SpsAssistantService:
         def trace(stage: str, what: str, why: str, how: str, **details: Any) -> None:
             trace_events.append({"stage": stage, "what": what, "why": why, "how": how, "details": details})
 
+        agent_run = self.agent_team.create_run(request)
+        agent_run_id = agent_run["run_id"]
+        active_agent = "M1"
+
+        def finish_agent_run(summary: str) -> dict[str, Any]:
+            current_run = self.agent_team.get_run(agent_run_id) or agent_run
+            finalizer = next(item for item in current_run["agents"] if item["id"] == "M6")
+            if finalizer["status"] == "pending":
+                self.agent_team.start_agent(agent_run_id, "M6")
+            current_run = self.agent_team.get_run(agent_run_id) or current_run
+            finalizer = next(item for item in current_run["agents"] if item["id"] == "M6")
+            if finalizer["status"] == "running":
+                self.agent_team.complete_agent(agent_run_id, "M6", summary)
+            self.agent_team.finish_run(agent_run_id)
+            return self.agent_team.get_run(agent_run_id) or current_run
+
+        def fail_active_agent(error: str) -> None:
+            current_run = self.agent_team.get_run(agent_run_id)
+            if current_run is None:
+                return
+            task = next((item for item in current_run["agents"] if item["id"] == active_agent), None)
+            if task and task["status"] in {"pending", "running"}:
+                self.agent_team.fail_agent(agent_run_id, active_agent, error)
+
+        self.agent_team.start_agent(agent_run_id, "M1")
         try:
             trace("Layer 1 · Software DNA", "Load immutable constraints", "Every controlled change needs a safety boundary.", "SoftwareDNA checks action and scope independently of caller-provided rule IDs.")
             dna_result = self.dna.check_action(request, affected_files=[filename] if filename else [], explicit_user_request=True)
             trace("Layer 1 · Software DNA", "Check request against hard/soft rules", "The DNA result must be visible before work proceeds.", "Mechanical Layer 1 rules inspect the request and target path.", allowed=dna_result.allowed, checked_rule_ids=dna_result.checked_rule_ids, hard_violations=[r.id for r in dna_result.violated_hard_rules], warnings=dna_result.warnings)
             if not dna_result.allowed:
                 message = "I blocked this request because it violates a Software DNA rule: " + "; ".join(r.id for r in dna_result.violated_hard_rules)
-                return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=1), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "blocked", "events": trace_events}, success=False, error=message, assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
+                self.agent_team.fail_agent(agent_run_id, "M1", message)
+                agent_run = finish_agent_run("Learning recorded a governance-blocked request; no capability was executed.")
+                trace("M1–M6 Agent Team", "Stop safely and record the blocked run", "A hard Software DNA rule prevents downstream work.", "M1 failed, dependent agents were blocked, and M6 recorded the outcome.", agent_run_id=agent_run_id)
+                return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=1), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "blocked", "events": trace_events}, agent_run=agent_run, success=False, error=message, assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
+
+            self.agent_team.complete_agent(agent_run_id, "M1", "Objective accepted and scoped under the existing Software DNA boundary.")
+            self.agent_team.start_agent(agent_run_id, "M2")
+            active_agent = "M2"
 
             catalog = self.capability_catalog()
             knowledge = self.knowledge.build_snapshot(language=language, file_path=filename, capabilities=catalog, facts={"conversation_turns": len(history), "working_source_chars": len(code)})
@@ -180,6 +218,9 @@ class SpsAssistantService:
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
             trace("Cross-session memory", "Retrieve relevant prior conversation excerpts", "Earlier user decisions can inform a new chat without merging old messages into the active transcript.", "Local lexical matching over saved sessions; only bounded excerpts are sent to Brain.", recalled_count=len(memory_context or []))
+            self.agent_team.complete_agent(agent_run_id, "M2", f"Prepared validated knowledge, {len(history)} active-history messages, {len(memory_context or [])} recalled excerpts and {len(recent_tasks)} recent experience records.")
+            self.agent_team.start_agent(agent_run_id, "M3")
+            active_agent = "M3"
 
             plan = self.brain.plan(
                 request=request,
@@ -193,6 +234,9 @@ class SpsAssistantService:
                 memory_context=memory_context,
             )
             trace("Layer 3 · Cognitive", "Plan the requested behavior", "The Brain selects intent and capability steps, not raw uncontrolled execution.", "Brain planning against the validated context.", intent=plan.intent, reasoning=plan.reasoning, steps=plan.steps)
+            self.agent_team.complete_agent(agent_run_id, "M3", f"Brain created a plan with {len(plan.steps)} capability step(s): {plan.intent}")
+            self.agent_team.start_agent(agent_run_id, "M4")
+            active_agent = "M4"
 
             current = code
             results: list[dict[str, Any]] = []
@@ -215,9 +259,20 @@ class SpsAssistantService:
             changed = current != original
             success = all(item["status"] == "completed" for item in results) if results else True
             selected = results[-1]["id"] if results else ""
+            self.agent_team.complete_agent(agent_run_id, "M4", f"Execution attempt finished: {len(results)} capability step(s), {sum(item['status'] == 'completed' for item in results)} completed and {sum(item['status'] == 'failed' for item in results)} failed.")
+            self.agent_team.start_agent(agent_run_id, "M5")
+            active_agent = "M5"
+            review_summary = "All reported capability outcomes are successful." if success else "Review found a failed capability outcome; the response must remain explicitly unsuccessful."
+            if changed and not current.strip():
+                success = False
+                review_summary = "Review rejected an empty modified source result."
+            self.agent_team.complete_agent(agent_run_id, "M5", review_summary)
             assistant_message = self._assistant_message(plan.intent, plan.reasoning, results, changed, current, language)
             updated_conversation = [*history, {"role": "user", "content": request}, {"role": "assistant", "content": assistant_message}]
             self._record_experience(request=request, language=language, selected_capability=selected, success=success, outcome=assistant_message, elapsed=perf_counter() - start)
+            self.agent_team.start_agent(agent_run_id, "M6")
+            agent_run = finish_agent_run(f"Recorded this turn as {'success' if success else 'failure'} in Layer 5 Experience; selected capability: {selected or 'none'}.")
+            trace("M1–M6 Agent Team", "Complete coordinated agent run", "Specialist work, review and learning are recorded in one shared task board.", "M1 coordinated, M2 assembled context, M3 planned, M4 executed, M5 reviewed and M6 recorded the outcome.", agent_run_id=agent_run_id, status=agent_run["status"], agents=[{"id": item["id"], "status": item["status"]} for item in agent_run["agents"]])
             optimization_plan = self.optimization_cycles.assess_after_task([cap.id for cap in self.registry.list_all_capabilities() if cap.status == "active"])
             learning_context["optimization_cycle"] = optimization_plan.to_dict()
             trace("Layer 6 · Meta-Learning", "Assess threshold-triggered optimization", "New Experience evidence can qualify the next controlled optimization cycle.", "OptimizationCycleService evaluates thresholds and cooldown, then records only triggered plans.", triggered=optimization_plan.triggered, cycle_id=optimization_plan.cycle_id, reasons=optimization_plan.reasons)
@@ -225,12 +280,17 @@ class SpsAssistantService:
             trace("Layer 9 · Verification & Validation", "Record validation boundary", "A chat turn must expose whether code changed; project execution is a separate controlled service.", "Return source and capability outcome for the execution layer.", changed=changed)
             trace("Layer 10 · Execution", "Prepare output", "Execution remains downstream from this conversational reasoning path.", "Expose the proposed source without silently executing it in the user's project.", success=success)
             trace_payload = {"status": "completed" if success else "failed", "scenario": {"request": request, "language": language, "filename": filename}, "brain": {"provider": plan.provider, "model": plan.model, "intent": plan.intent, "reasoning": plan.reasoning}, "events": trace_events}
-            return AssistantTurn(intent=plan.intent, reasoning=plan.reasoning, assistant_message=assistant_message, steps=list(plan.steps), capability_results=results, output_code=current, original_code=original, layers=self._completed_layers(base, results, changed), brain={"provider": plan.provider, "model": plan.model}, conversation=updated_conversation, learning_context=learning_context, trace=trace_payload, success=success, error=(results[-1]["error"] if results and not success else None), elapsed_ms=(perf_counter() - start) * 1000.0)
+            return AssistantTurn(intent=plan.intent, reasoning=plan.reasoning, assistant_message=assistant_message, steps=list(plan.steps), capability_results=results, output_code=current, original_code=original, layers=self._completed_layers(base, results, changed), brain={"provider": plan.provider, "model": plan.model}, conversation=updated_conversation, learning_context=learning_context, trace=trace_payload, agent_run=agent_run, success=success, error=(results[-1]["error"] if results and not success else None), elapsed_ms=(perf_counter() - start) * 1000.0)
         except BrainError as exc:
             message = f"I could not safely plan this turn: {exc}"
+            try:
+                fail_active_agent(str(exc))
+                agent_run = finish_agent_run(f"Recorded a failed run for reflection: {exc}")
+            except AgentTeamError:
+                agent_run = self.agent_team.get_run(agent_run_id) or {}
             self._record_experience(request=request, language=language, selected_capability="", success=False, outcome=message, elapsed=perf_counter() - start, failure_category="BrainPlanningError")
             trace("Brain", "Planning failed safely", "The system must not fabricate a successful modification when the provider is unavailable or planning fails.", "Return the exception as an explicit failed turn.", error=str(exc))
-            return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=3), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "failed", "events": trace_events}, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
+            return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=3), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}], trace={"status": "failed", "events": trace_events}, agent_run=agent_run, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
 
     def _record_experience(self, *, request: str, language: str, selected_capability: str, success: bool, outcome: str, elapsed: float, failure_category: Optional[str] = None) -> None:
         next_id = f"chat_{len(self.experience.tasks) + 1:05d}"
