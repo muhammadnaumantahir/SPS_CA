@@ -175,8 +175,8 @@ class BrainTaskPlanner:
             forbidden_intents = set(str(value) for value in metadata.get("forbidden_intents", []) or [])
             if intent in forbidden_intents:
                 raise ValueError(f"Capability {capability_id} explicitly forbids intent {intent}")
-            has_allowed_policy = "allowed_intents" in metadata
-            if has_allowed_policy and intent not in allowed_intents:
+            has_allowed_policy = bool(metadata.get("generated")) and "allowed_intents" in metadata
+            if (has_allowed_policy or allowed_intents) and intent not in allowed_intents:
                 raise ValueError(f"Capability {capability_id} does not allow intent {intent}")
             supported_languages = {
                 str(value).strip().lower()
