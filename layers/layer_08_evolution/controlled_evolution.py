@@ -237,7 +237,16 @@ Contract:
         module_dir = self.implement_capability(plan, files)
         decision = None
         try:
-            result = self.test_capability(plan.capability_id, project_root=project_root)
+            validation_root = Path(project_root).resolve()
+            generated_root = self.generated_dir.resolve()
+            if not generated_root.is_relative_to(validation_root):
+                repository_root = Path(__file__).resolve().parents[2]
+                if generated_root.is_relative_to(repository_root):
+                    validation_root = repository_root
+            result = self.test_capability(
+                plan.capability_id,
+                project_root=str(validation_root),
+            )
             if governance_decision_status is None:
                 decision = self.governance_gate.make_decision(
                     change_id=f"evolution_{plan.capability_id}",
