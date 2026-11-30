@@ -267,3 +267,29 @@ def test_repeated_failure_cycle_uses_controlled_development_and_saves_record(tmp
     assert record.governance_decision_id == "decision-1"
     saved = json.loads((tmp_path / "evaluation" / "CAP-011.json").read_text(encoding="utf-8"))
     assert saved["registered"] is True
+
+def test_generated_id_allocator_includes_canonical_registry_ids(tmp_path):
+    registry_path = tmp_path / "capabilities_registry.json"
+    registry = CapabilityRegistryManager(str(registry_path))
+    assert registry.register_from_dict({
+        "id": "CAP-011",
+        "name": "Previously registered capability",
+        "description": "Stored in registry without a generated metadata folder.",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_011.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "status": "active",
+        "allowed_intents": ["code_modification"],
+        "forbidden_intents": ["test_generation"],
+        "intent_class": "code_modification",
+    })
+    engine = ControlledEvolutionEngine(
+        seeds_dir=str(tmp_path / "seeds"),
+        generated_dir=str(tmp_path / "generated"),
+        registry_path=str(registry_path),
+        llm=FakeLLM(),
+    )
+
+    assert engine.next_capability_id() == "CAP-012"
+
