@@ -376,3 +376,19 @@ def test_explicit_generated_intent_permissions_are_preserved():
     assert capability.allowed_intents == ["test_generation"]
     assert capability.forbidden_intents == []
 
+def test_explicit_empty_generated_intent_list_remains_deny_all():
+    capability = CapabilityMetadata.from_dict({
+        "id": "CAP-013",
+        "name": "Disabled generated capability",
+        "description": "No task intent is approved",
+        "type": "transformation",
+        "entry_point": "capabilities.generated.cap_013.capability.run",
+        "supported_languages": ["python"],
+        "generated": True,
+        "allowed_intents": [],
+        "forbidden_intents": [],
+    })
+
+    assert capability.allowed_intents == []
+    assert capability.forbidden_intents == []
+
