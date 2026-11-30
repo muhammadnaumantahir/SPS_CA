@@ -1,0 +1,167 @@
+"""Persistent, user-created reminder queue for Mia.
+
+This scheduler stores reminder records only. It never executes arbitrary code,
+shell commands, browser actions or computer-control instructions.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+DEFAULT_REMINDER_PATH = "runtime/reminders.json"
+_MAX_TITLE_LENGTH = 300
+
+
+class ReminderError(ValueError):
+    """Raised when a reminder request is invalid."""
+
+
+class ReminderStore:
+    """Thread-safe JSON reminder storage with one-time due notification claims."""
+
+    SCHEMA_VERSION = 1
+
+    def __init__(self, path: str | Path = DEFAULT_REMINDER_PATH) -> None:
+        self.path = Path(path)
+        self._lock = threading.RLock()
+
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _parse_due(value: str) -> datetime:
+        try:
+            due = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except (TypeError, ValueError) as exc:
+            raise ReminderError("due_at must be an ISO-8601 date/time.") from exc
+        if due.tzinfo is None or due.utcoffset() is None:
+            raise ReminderError("due_at must include a timezone offset.")
+        return due.astimezone(timezone.utc)
+
+    @staticmethod
+    def _validate_timezone(value: str) -> str:
+        name = str(value or "UTC").strip()
+        try:
+            ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ReminderError(f"Unknown IANA timezone: {name}") from exc
+        return name
+
+    def _load(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return {"schema_version": self.SCHEMA_VERSION, "reminders": []}
+        if not isinstance(data, dict) or not isinstance(data.get("reminders"), list):
+            return {"schema_version": self.SCHEMA_VERSION, "reminders": []}
+        return data
+
+    def _save(self, data: dict[str, Any]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(self.path)
+
+    def create(self, title: str, due_at: str, *, timezone_name: str = "UTC") -> dict[str, Any]:
+        title = str(title or "").strip()
+        if not title:
+            raise ReminderError("Reminder title must not be empty.")
+        if len(title) > _MAX_TITLE_LENGTH:
+            raise ReminderError(f"Reminder title must be {_MAX_TITLE_LENGTH} characters or fewer.")
+        due = self._parse_due(due_at)
+        tz = self._validate_timezone(timezone_name)
+        now = self._now()
+        record = {
+            "id": uuid.uuid4().hex,
+            "title": title,
+            "due_at": due.isoformat(),
+            "timezone": tz,
+            "status": "pending",
+            "created_at": now,
+            "updated_at": now,
+            "notified_at": None,
+            "completed_at": None,
+        }
+        with self._lock:
+            data = self._load()
+            data["schema_version"] = self.SCHEMA_VERSION
+            data["reminders"].append(record)
+            data["reminders"] = data["reminders"][-1000:]
+            self._save(data)
+        return record
+
+    def list(self, *, status: str = "", limit: int = 200) -> list[dict[str, Any]]:
+        limit = min(max(int(limit), 0), 500)
+        with self._lock:
+            items = list(self._load()["reminders"])
+        if status:
+            items = [item for item in items if item.get("status") == status]
+        items.sort(key=lambda item: (str(item.get("due_at", "")), str(item.get("created_at", ""))))
+        return items[:limit]
+
+    def claim_due(self, *, now: datetime | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        """Claim due reminders once so an open dashboard can notify the user."""
+        current = now or datetime.now(timezone.utc)
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise ReminderError("The due-check time must be timezone-aware.")
+        current = current.astimezone(timezone.utc)
+        limit = min(max(int(limit), 0), 100)
+        if limit == 0:
+            return []
+        claimed: list[dict[str, Any]] = []
+        with self._lock:
+            data = self._load()
+            for item in sorted(data["reminders"], key=lambda row: str(row.get("due_at", ""))):
+                if len(claimed) >= limit:
+                    break
+                if item.get("status") != "pending" or item.get("notified_at"):
+                    continue
+                try:
+                    due = self._parse_due(str(item.get("due_at", "")))
+                except ReminderError:
+                    continue
+                if due > current:
+                    continue
+                item["notified_at"] = current.isoformat()
+                item["updated_at"] = current.isoformat()
+                claimed.append(dict(item))
+            if claimed:
+                self._save(data)
+        return claimed
+
+    def complete(self, reminder_id: str) -> bool:
+        with self._lock:
+            data = self._load()
+            item = next((row for row in data["reminders"] if row.get("id") == reminder_id), None)
+            if item is None:
+                return False
+            if item.get("status") != "completed":
+                now = self._now()
+                item["status"] = "completed"
+                item["completed_at"] = now
+                item["updated_at"] = now
+                self._save(data)
+            return True
+
+    def delete(self, reminder_id: str) -> bool:
+        with self._lock:
+            data = self._load()
+            original = len(data["reminders"])
+            data["reminders"] = [row for row in data["reminders"] if row.get("id") != reminder_id]
+            if len(data["reminders"]) == original:
+                return False
+            self._save(data)
+            return True
+
+
+__all__ = ["DEFAULT_REMINDER_PATH", "ReminderError", "ReminderStore"]
