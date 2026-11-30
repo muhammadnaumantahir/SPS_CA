@@ -469,22 +469,22 @@ def {names[2]}():
                 output = completed.stdout + completed.stderr
                 return TestRunResult(
                     passed=completed.returncode == 0,
-                    tests_run=len(re.findall(r"\\bPASSED\\b|\\bFAILED\\b", output)),
+                    tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", output)),
                     tests_failed=len(re.findall(r"\\bFAILED\\b", output)),
                     coverage_percent=self._parse_coverage(output),
                     output=(
                         "Validation mode: disposable project copy; 120-second timeout; "
-                        "not an OS-level network/filesystem sandbox.\\n" + output
+                        "not an OS-level network/filesystem sandbox.\n" + output
                     ),
                 )
         except subprocess.TimeoutExpired as exc:
             output = (exc.stdout or "") + (exc.stderr or "")
             return TestRunResult(
                 passed=False,
-                tests_run=len(re.findall(r"\\bPASSED\\b|\\bFAILED\\b", str(output))),
+                tests_run=len(re.findall(r"\bPASSED\b|\bFAILED\b", str(output))),
                 tests_failed=1,
                 coverage_percent=None,
-                output="Generated capability tests timed out after 120 seconds.\\n" + str(output),
+                output="Generated capability tests timed out after 120 seconds.\n" + str(output),
             )
         except OSError as exc:
             raise EvolutionError(f"Could not prepare temporary capability validation copy: {exc}") from exc
