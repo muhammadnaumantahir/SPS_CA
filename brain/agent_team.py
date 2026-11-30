@@ -245,6 +245,58 @@ class MiaAgentTeam:
     def fail_agent(self, run_id: str, agent_id: str, error: str) -> dict[str, Any]:
         return self._mutate(run_id, agent_id, "fail", error)
 
+    def recover_interrupted_runs(self) -> dict[str, int]:
+        """Close runs left active by a process restart and preserve an M6 audit result.
+
+        This is startup recovery, not an attempt to resume an LLM call whose
+        in-memory provider request was lost. Any nonterminal specialist work
+        is marked failed/blocked; M6 records that the run was interrupted.
+        """
+        recovered = 0
+        failed = 0
+        blocked = 0
+        with self._lock:
+            data = self._load()
+            now = self._now()
+            for run in data["runs"]:
+                if run.get("status") != "running":
+                    continue
+                run_changed = False
+                for task in run.get("agents", []):
+                    if task.get("finalizer") or task.get("status") not in {"running", "pending"}:
+                        continue
+                    interrupted = task.get("status") == "running"
+                    task["status"] = "failed" if interrupted else "blocked"
+                    task["completed_at"] = now
+                    task["error"] = (
+                        "Agent process stopped before this task completed; work was not resumed automatically."
+                        if interrupted
+                        else "Task was not started because its agent run was interrupted by a process restart."
+                    )
+                    if interrupted:
+                        failed += 1
+                    else:
+                        blocked += 1
+                    self._block_dependents(run, task["id"], task["error"])
+                    run_changed = True
+
+                finalizer = next((item for item in run.get("agents", []) if item.get("finalizer")), None)
+                if finalizer and finalizer.get("status") in {"pending", "running"}:
+                    finalizer["status"] = "completed"
+                    finalizer["started_at"] = finalizer.get("started_at") or now
+                    finalizer["completed_at"] = now
+                    finalizer["output"] = "M6 recovered the interrupted run at startup. Incomplete agent work was not resumed; submit the objective again to retry."
+                    run_changed = True
+
+                if run_changed:
+                    run["updated_at"] = now
+                    run["version"] = int(run.get("version", 0)) + 1
+                    self._refresh_status(run)
+                    recovered += 1
+            if recovered:
+                self._save(data)
+        return {"recovered_runs": recovered, "failed_agents": failed, "blocked_agents": blocked}
+
     def finish_run(self, run_id: str) -> dict[str, Any]:
         with self._lock:
             data = self._load()
