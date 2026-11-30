@@ -169,7 +169,8 @@ Contract:
         canonical Layer-9 capability registry.
         """
         metadata = dict(files.metadata)
-        if not re.fullmatch(r"CAP-(?:0[1-9][0-9]|[1-9][0-9]{2,})", str(plan.capability_id)):
+        capability_match = re.fullmatch(r"CAP-(\d+)", str(plan.capability_id))
+        if capability_match is None or int(capability_match.group(1)) < FIRST_GENERATED_NUMBER:
             raise ValueError("Generated capability IDs must use the CAP-011+ namespace.")
         if metadata.get("id") != plan.capability_id or metadata.get("entry_point") != plan.entry_point:
             raise ValueError("Candidate metadata identity and entry point must match its Layer-8 plan.")
