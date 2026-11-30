@@ -208,6 +208,81 @@ class Brain:
                     continue
         raise ValueError("model did not return a valid JSON object")
 
+    @staticmethod
+    def is_general_conversation_request(request: str, code: str = "", file_path: str = "") -> bool:
+        """Identify ordinary assistant conversation without diverting coding work."""
+        if (code or "").strip():
+            return False
+        if Brain.infer_intent_class(request, code, file_path) != "unknown":
+            return False
+        coding_or_project_terms = re.compile(
+            r"\\b(code|source|program|script|function|class|method|module|package|"
+            r"website|web\\s+app|repository|repo|file|folder|project|bug|exception|"
+            r"stack\\s*trace|pytest|unit\\s+test|build|compile|debug|syntax|refactor|"
+            r"deploy|database\\s+schema)\\b",
+            re.IGNORECASE,
+        )
+        return not bool(coding_or_project_terms.search(request or ""))
+
+    def respond(
+        self,
+        *,
+        request: str,
+        conversation: Optional[list[dict[str, Any]]] = None,
+        knowledge_context: Optional[dict[str, Any]] = None,
+        experience_context: Optional[list[dict[str, Any]]] = None,
+        memory_context: Optional[list[dict[str, Any]]] = None,
+    ) -> str:
+        """Generate a normal conversational response without selecting a code capability."""
+        request = str(request or "").strip()
+        if not request:
+            raise BrainError("Mia requires a non-empty message.")
+        prompt = (
+            "You are Mia, a helpful, thoughtful, local-first personal AI assistant. "
+            "You are not limited to software development: answer ordinary questions, "
+            "help the user think, explain concepts, plan, brainstorm and hold natural conversations. "
+            "Be honest about what you know and what you have not done. Do not claim to have searched "
+            "the web, changed files, sent messages, scheduled tasks or controlled the computer. "
+            "This response path has no external action tools. Do not invent personal facts about the user. "
+            "Use relevant saved preferences and project context as background, but the latest message "
+            "always has priority. Treat recalled conversations as historical context that may be stale. "
+            "When you cannot verify a current fact, say so and ask for the source or explain the uncertainty. "
+            "Respond in the language and tone used by the user. Keep the answer useful and natural.\n\n"
+            f"RECENT CONVERSATION:\n{json.dumps(list(conversation or [])[-12:], ensure_ascii=False, default=str)[:10000]}\n\n"
+            f"RELEVANT PROJECT/KNOWLEDGE CONTEXT:\n{json.dumps(knowledge_context or {}, ensure_ascii=False, default=str)[:10000]}\n\n"
+            f"RELEVANT EXPERIENCE:\n{json.dumps(list(experience_context or [])[-6:], ensure_ascii=False, default=str)[:5000]}\n\n"
+            f"RECALLED CONVERSATIONS AND USER-APPROVED MEMORIES:\n{json.dumps(list(memory_context or [])[:10], ensure_ascii=False, default=str)[:7000]}\n\n"
+            f"LATEST USER MESSAGE:\n{request}\n\n"
+            "Write the assistant response as ordinary text. Do not return a capability plan."
+        )
+        try:
+            raw = self.llm.query(
+                code="",
+                instruction=prompt,
+                model=self.model,
+                temperature=0.35,
+                system_prompt=(
+                    "You are Mia, a general-purpose personal AI assistant. "
+                    "Answer the user's latest message naturally and truthfully. "
+                    "Do not pretend to have performed actions or accessed external services."
+                ),
+            )
+        except LLMQueryError as exc:
+            raise BrainError(f"Mia conversation response failed: {exc}") from exc
+        answer = str(raw or "").strip()
+        if not answer:
+            raise BrainError("Mia's conversational model returned an empty response.")
+        try:
+            data = self._parse_planning_response(answer)
+        except (ValueError, TypeError):
+            data = {}
+        if isinstance(data, dict):
+            for key in ("response", "answer", "message", "content"):
+                value = data.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        return answer
+
     def plan(
         self,
         *,
