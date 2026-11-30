@@ -30,6 +30,7 @@ from layers.layer_05_experience.long_term_learning import LongTermLearningStore
 from layers.layer_06_meta_learning import MetaLearner
 from layers.layer_07_adaptation import Adaptation
 from layers.layer_01_software_dna import SoftwareDNA
+from memory.personal_memory import PersonalMemoryStore
 from layers.capability_registry import CapabilityRegistryManager
 from core.optimization_cycle_service import OptimizationCycleService
 
@@ -253,6 +254,7 @@ class SpsAssistantService:
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
             personal_memory_context = self.personal_memory_store.search(request, limit=6) if self.personal_memory_store is not None else []
+            explicit_memory_requested = PersonalMemoryStore.is_explicit_chat_request(request)
             explicitly_saved_memory: Optional[dict[str, Any]] = None
             memory_save_error: Optional[str] = None
             if self.personal_memory_store is not None:
@@ -260,6 +262,8 @@ class SpsAssistantService:
                     explicitly_saved_memory = self.personal_memory_store.save_explicit_chat_request(request)
                 except ValueError as memory_error:
                     memory_save_error = str(memory_error)
+            elif explicit_memory_requested:
+                memory_save_error = "Persistent personal-memory storage is not available in this runtime. Use the Saved Memory view in the Mia web app.";
             if explicitly_saved_memory is not None:
                 personal_memory_context = [explicitly_saved_memory, *personal_memory_context]
                 personal_memory_context = list({item["id"]: item for item in personal_memory_context}.values())[:7]
