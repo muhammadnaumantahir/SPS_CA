@@ -198,6 +198,12 @@ The web runtime maintains an incremental source index at `runtime/code_graph.jso
 
 The conversational M2 context agent refreshes the graph and supplies a small ranked set of relevant file/symbol matches to the Brain as Layer 4 Knowledge context. The **Code knowledge** view allows searching indexed paths and symbols. The API is `GET /api/knowledge?q=...`. This is a lightweight static index, not yet a full semantic/vector database, language-server-grade call graph or live IDE index.
 
+## Local reminders
+
+Mia includes a local reminder queue stored at `runtime/reminders.json`. Reminders have timezone-aware due times, can be completed or deleted, and are claimed only once for browser notification delivery. The **Reminders** view uses the browser's local timezone and can request notification permission. The dashboard polls for due reminders while it is open; reminders remain stored if the browser is closed, but background notifications are not delivered until the dashboard is open again.
+
+In Chat, Mia accepts explicit requests such as `Remind me tomorrow at 9:30 AM to review the build` or `Remind me on 2026-12-02 at 14:15 to check the project build`. It uses the browser-provided IANA timezone, requires a concrete time, rejects past times, and confirms only after the reminder has been saved. Ambiguous reminder requests are not silently scheduled. This reminder queue stores reminders only; it does not execute arbitrary commands or control the computer.
+
 ## User-controlled personal memory
 
 Mia has a separate local personal-memory store at `runtime/personal_memories.json`. Users can deliberately save preferences, project facts, goals, workflows, environment details and other facts from the **Saved Memory** view, search the saved entries, and delete them. The service does not automatically promote every chat message into a personal fact. A clearly phrased instruction such as “Remember that I prefer local models” or “Save memory: …” can create a record directly from chat; reminders and ordinary statements are not auto-saved, and obvious credentials are rejected. M2 retrieves a bounded set of relevant saved records alongside prior-chat excerpts and supplies them to the Brain as historical context. The API supports `GET /api/memories`, `POST /api/memories` and `DELETE /api/memories/{id}`. Runtime memory files are excluded from Git.
