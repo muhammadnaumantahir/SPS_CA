@@ -179,6 +179,8 @@ class SpsAssistantService:
             recent_experience = [task.to_dict() for task in recent_tasks]
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
+            trace("Cross-session memory", "Retrieve relevant prior conversation excerpts", "Earlier user decisions can inform a new chat without merging old messages into the active transcript.", "Local lexical matching over saved sessions; only bounded excerpts are sent to Brain.", recalled_count=len(memory_context or []))
+
             plan = self.brain.plan(
                 request=request,
                 code=code,
