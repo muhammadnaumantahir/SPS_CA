@@ -82,6 +82,7 @@ class SpsAssistantService:
         timeout_seconds: float = 120.0,
         agent_team: Optional[MiaAgentTeam] = None,
         code_graph: Optional[CodeKnowledgeGraph] = None,
+        personal_memory_store: Optional[Any] = None,
     ) -> None:
         self.registry = CapabilityRegistryManager(registry_path)
         self.experience = ExperienceLog.load_from_json(experience_path)
@@ -96,6 +97,7 @@ class SpsAssistantService:
         self.timeout_seconds = timeout_seconds
         self.agent_team = agent_team or MiaAgentTeam(Path(experience_path).parent / "agent_runs.json")
         self.code_graph = code_graph
+        self.personal_memory_store = personal_memory_store
         self.dna = SoftwareDNA()
         self.trace_store = EvolutionTraceStore()
         self.optimization_cycles = OptimizationCycleService(experience=self.experience)
@@ -237,8 +239,11 @@ class SpsAssistantService:
             recent_experience = [task.to_dict() for task in recent_tasks]
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
-            trace("Cross-session memory", "Retrieve relevant prior conversation excerpts", "Earlier user decisions can inform a new chat without merging old messages into the active transcript.", "Local lexical matching over saved sessions; only bounded excerpts are sent to Brain.", recalled_count=len(memory_context or []))
-            self.agent_team.complete_agent(agent_run_id, "M2", f"Prepared validated knowledge, {len(history)} active-history messages, {len(memory_context or [])} recalled excerpts, {len(recent_tasks)} recent experience records and {len(code_graph_context.get('matches', []))} code-graph matches.")
+            personal_memory_context = self.personal_memory_store.search(request, limit=6) if self.personal_memory_store is not None else []
+            combined_memory_context = [*(memory_context or []), *personal_memory_context]
+            learning_context["personal_memory_matches"] = len(personal_memory_context)
+            trace("Cross-session memory", "Retrieve prior conversations and explicitly saved memories", "Earlier user decisions and user-approved facts can inform a new chat without merging old messages into the active transcript.", "Bounded local lexical retrieval over saved sessions and the explicit personal-memory store.", recalled_conversation_count=len(memory_context or []), personal_memory_count=len(personal_memory_context))
+            self.agent_team.complete_agent(agent_run_id, "M2", f"Prepared validated knowledge, {len(history)} active-history messages, {len(memory_context or [])} recalled conversation excerpts, {len(personal_memory_context)} saved personal memories, {len(recent_tasks)} recent experience records and {len(code_graph_context.get('matches', []))} code-graph matches.")
             self.agent_team.start_agent(agent_run_id, "M3")
             active_agent = "M3"
 
@@ -251,7 +256,7 @@ class SpsAssistantService:
                 conversation=history,
                 knowledge_context={"language": knowledge.language, "file_path": knowledge.file_path, "symbols": list(knowledge.symbols), "capabilities": list(knowledge.capabilities), "facts": knowledge.facts},
                 experience_context=recent_experience + [{"type": "learning_context", **learning_context}],
-                memory_context=memory_context,
+                memory_context=combined_memory_context,
             )
             trace("Layer 3 · Cognitive", "Plan the requested behavior", "The Brain selects intent and capability steps, not raw uncontrolled execution.", "Brain planning against the validated context.", intent=plan.intent, reasoning=plan.reasoning, steps=plan.steps)
             self.agent_team.complete_agent(agent_run_id, "M3", f"Brain created a plan with {len(plan.steps)} capability step(s): {plan.intent}")
