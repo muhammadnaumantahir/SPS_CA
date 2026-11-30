@@ -19,13 +19,13 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
 | M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states, M6 finalization and startup recovery for interrupted runs | Lifecycle, recovery and service integration tests added; execution pending |
 | M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies and capability intent permissions; generated capabilities require explicit allow-intent metadata | Planner and registry-migration tests added; execution pending |
-| M4 task execution | Ordered capability delegation; forwards summaries and structured findings, blocks dependent tasks, and returns original source on failed compound edits | Compound-task integration test added; execution pending |
+| M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
 | Local reminders | Timezone-aware reminder store, explicit chat scheduling, complete/delete controls and one-time browser notifications while dashboard is open | Reminder storage/parser and API/UI contract tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
-| Agent dashboard | Recent M1–M6 run history and role/task statuses; interrupted runs are recovered at server startup | Browser/API check pending |
+| Agent dashboard | Recent M1–M6 runs plus the persistent M4 task breakdown and dependency states; interrupted runs are recovered at server startup | Browser/API contract tests added; browser check pending |
 | Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
 | Saved Memory dashboard | Save, search, inspect and delete personal memories | Browser/API check pending |
 
@@ -47,7 +47,7 @@ This is a coordinated in-process agent team. It is not yet six independently hos
 These areas must remain open until their implementation and evidence are available:
 
 1. Rich semantic memory (embeddings/vector retrieval, user identity model, memory consolidation and confidence/expiry controls).
-2. Independent and parallel M1–M6 workers, queued task leases, resumable task execution and controlled retries. Interrupted runs are now detected at startup but are recorded as interrupted rather than automatically replayed.
+2. Independent and parallel M1–M6 workers, queued task leases, durable task checkpoints for true resume, and controlled retries. Task states are persisted and interrupted tasks are marked failed/blocked at startup; LLM/capability work is not automatically replayed.
 3. Stronger repository graph support (more language parsers, symbol resolution, call-site accuracy, cross-project indexing and incremental watch mode).
 4. Autonomous exploration, curiosity, scheduled research and proactive suggestions with user-configurable permissions and quiet hours.
 5. Fully local/offline speech-to-text and text-to-speech, wake-word detection and interruption handling.
@@ -90,6 +90,6 @@ Start the web app with:
 python -m ui.web_app
 ```
 
-Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents, Code Knowledge, Saved Memory, Reminders (including a browser notification), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board matches the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
 
 **Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
