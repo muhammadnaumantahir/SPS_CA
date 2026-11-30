@@ -271,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/evaluation/run": self._start_evaluation(data); return
             self._send(404, {"error": "not found"})
         except Exception as exc:
-            self._send(500, {"error": f"SPS-CA request failed: {exc}"})
+            self._send(500, {"error": f"Mia request failed: {exc}"})
 
     def do_PUT(self) -> None:
         path = urlparse(self.path).path
@@ -459,7 +459,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"status": "recorded", "feedback": "disagree", "evolution": analysis})
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        print(f"[SPS-CA] {fmt % args}")
+        print(f"[Mia] {fmt % args}")
 
 
 class ReusableHTTPServer(ThreadingHTTPServer):
@@ -468,7 +468,7 @@ class ReusableHTTPServer(ThreadingHTTPServer):
 
 def main() -> None:
     host, port = "127.0.0.1", 5000
-    print(f"SPS-CA dashboard: http://{host}:{port}")
+    print(f"Mia dashboard: http://{host}:{port}")
     print("Persistent Chat | Brain Auto Language | Explainable Evolution | Ollama Auto Model")
     ReusableHTTPServer((host, port), Handler).serve_forever()
 
