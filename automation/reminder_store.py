@@ -158,14 +158,20 @@ class ReminderStore:
             raise ReminderError("The reminder time is invalid.")
         if ampm:
             hour = (hour % 12) + (12 if ampm == "pm" else 0)
-        due_local = datetime(
+        wall_time = datetime(
             reminder_day.year,
             reminder_day.month,
             reminder_day.day,
             hour,
             minute,
-            tzinfo=zone,
         )
+        due_local = wall_time.replace(tzinfo=zone, fold=0)
+        round_trip = due_local.astimezone(timezone.utc).astimezone(zone).replace(tzinfo=None)
+        if round_trip != wall_time:
+            raise ReminderError("That local time does not exist because of a daylight-saving clock change.")
+        alternate_fold = wall_time.replace(tzinfo=zone, fold=1)
+        if alternate_fold.utcoffset() != due_local.utcoffset():
+            raise ReminderError("That local time is ambiguous because of a daylight-saving clock change. Use the Reminders form to select an exact local time.")
         if due_local <= current:
             raise ReminderError("That reminder time is in the past. Choose a future time.")
         title = str(match.group("title") or "").strip().rstrip(".")
