@@ -169,3 +169,26 @@ def test_notification_acknowledgment_rejects_completed_or_missing_reminder(tmp_p
     assert store.acknowledge_notification(reminder["id"]) is False
     assert store.release_notification_claim("missing") is False
 
+def test_explicit_chat_reminder_rejects_nonexistent_daylight_saving_time(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 3, 7, 22, 0, tzinfo=ZoneInfo("America/New_York"))
+
+    with pytest.raises(ReminderError, match="does not exist"):
+        store.create_from_explicit_chat_request(
+            "Remind me tomorrow at 2:30 AM to check the release.",
+            timezone_name="America/New_York",
+            now=now,
+        )
+
+
+def test_explicit_chat_reminder_rejects_ambiguous_daylight_saving_time(tmp_path):
+    store = ReminderStore(tmp_path / "reminders.json")
+    now = datetime(2026, 10, 31, 22, 0, tzinfo=ZoneInfo("America/New_York"))
+
+    with pytest.raises(ReminderError, match="ambiguous"):
+        store.create_from_explicit_chat_request(
+            "Remind me tomorrow at 1:30 AM to check the release.",
+            timezone_name="America/New_York",
+            now=now,
+        )
+
