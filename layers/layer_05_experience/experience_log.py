@@ -95,15 +95,23 @@ class ExperienceLog:
             ) from exc
         except OSError as exc:
             raise ValueError(f"Could not read Experience history: {exc}") from exc
-        if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("tasks"), list)
+            or any(not isinstance(item, dict) for item in data["tasks"])
+            or not isinstance(data.get("metrics", {}), dict)
+        ):
             raise ValueError(
                 f"Experience history has an unsupported structure and was left untouched: {path}"
             )
-        tasks = [Task.from_dict(item) for item in data["tasks"] if isinstance(item, dict)]
+        try:
+            tasks = [Task.from_dict(item) for item in data["tasks"]]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Experience history contains an invalid task record and was left untouched: {path}"
+            ) from exc
         log = cls(tasks)
-        metrics = data.get("metrics", {})
-        if isinstance(metrics, dict):
-            log.metrics.update(metrics)
+        log.metrics.update(data.get("metrics", {}))
         log._recompute_metrics()
         return log
 
