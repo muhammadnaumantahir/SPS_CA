@@ -468,6 +468,7 @@ class SpsAssistantService:
                 for task in task_plan.tasks
             ]
             learning_context["agent_task_plan"] = task_plan.as_dict()
+            self.agent_team.complete_agent(agent_run_id, "M3", f"M3 decomposed the request into {len(planned_tasks)} validated task(s): {task_plan.intent}")
             self.agent_team.record_task_plan(agent_run_id, planned_tasks)
             trace(
                 "Layer 3 · Cognitive",
@@ -478,7 +479,6 @@ class SpsAssistantService:
                 reasoning=task_plan.reasoning,
                 tasks=planned_tasks,
             )
-            self.agent_team.complete_agent(agent_run_id, "M3", f"M3 decomposed the request into {len(planned_tasks)} validated task(s): {task_plan.intent}")
             self.agent_team.start_agent(agent_run_id, "M4")
             active_agent = "M4"
 
