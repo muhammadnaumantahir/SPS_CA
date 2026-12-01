@@ -268,3 +268,26 @@ def test_task_dependent_blocking_is_idempotent(tmp_path):
         "task_002": "blocked",
     }
 
+def test_m3_must_finish_before_persisting_task_plan(tmp_path):
+    team = MiaAgentTeam(tmp_path / "agent_runs.json")
+    run = team.create_run("M3 task-plan ordering")
+    tasks = [{
+        "task_id": "task_001",
+        "capability_id": "CAP-003",
+        "instruction": "Analyze the source.",
+        "depends_on": [],
+    }]
+    _finish(team, run["run_id"], "M1")
+    _finish(team, run["run_id"], "M2")
+
+    try:
+        team.record_task_plan(run["run_id"], tasks)
+    except AgentTeamError as exc:
+        assert "M3 must complete" in str(exc)
+    else:
+        raise AssertionError("task plan must not be recorded before M3 completes")
+
+    _finish(team, run["run_id"], "M3")
+    stored = team.record_task_plan(run["run_id"], tasks)
+    assert stored["tasks"][0]["status"] == "pending"
+
