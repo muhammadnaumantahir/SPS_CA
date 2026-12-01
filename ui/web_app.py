@@ -228,8 +228,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _json_body(self) -> dict[str, Any]:
+    def _json_body(self, *, max_bytes: int = 2 * 1024 * 1024) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0"))
+        if length < 0 or length > max_bytes:
+            raise ValueError(f"Request body exceeds the {max_bytes // (1024 * 1024)} MB limit.")
         data = json.loads(self.rfile.read(length) or b"{}")
         return data if isinstance(data, dict) else {}
 
