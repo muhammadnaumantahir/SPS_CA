@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
-from brain.reflection_store import M6ReflectionStore
+from brain.reflection_store import M6ReflectionStore, ReflectionStoreError
 from memory.personal_memory import PersonalMemoryStore
 from automation.reminder_store import ReminderError, ReminderStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
@@ -239,7 +239,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/evaluation/latest": self._send(200, latest_evaluation()); return
         if path == "/api/evaluation/runs": self._send(200, {"runs": evaluation_runs()}); return
         if path == "/api/sessions": self._send(200, {"sessions": sessions.list()}); return
-        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20), "reflections": m6_reflections.list(limit=12), "startup_recovery": agent_recovery}); return
+        if path == "/api/agents":
+            reflection_error = None
+            try:
+                reflections = m6_reflections.list(limit=12)
+            except ReflectionStoreError as exc:
+                reflections = []
+                reflection_error = str(exc)
+            self._send(200, {
+                "agents": agent_team.definitions(),
+                "runs": agent_team.list_runs(20),
+                "reflections": reflections,
+                "reflection_error": reflection_error,
+                "startup_recovery": agent_recovery,
+            })
+            return
         if path == "/api/knowledge":
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             self._send(200, code_graph.refresh_and_search(query, limit=20)); return
