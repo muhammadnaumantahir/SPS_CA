@@ -149,9 +149,27 @@ class M6ReflectionStore:
         if m5_output.startswith("FINDINGS:"):
             next_actions.insert(0, "Address M5 verification findings before relying on the modified source.")
 
+        task_outcomes = [
+            {
+                "task_id": str(item.get("task_id") or "")[:64],
+                "capability_id": str(item.get("capability_id") or "")[:80],
+                "instruction": str(item.get("instruction") or "")[:400],
+                "status": str(item.get("status") or "unknown"),
+                "summary": str(item.get("summary") or "")[:500],
+                "findings": list(item.get("findings") or [])[:5],
+                "error": str(item.get("error") or "")[:500],
+                "depends_on": list(item.get("depends_on") or [])[:12],
+            }
+            for item in tasks[:12]
+        ]
         tags = set(re.findall(r"[a-zA-Z0-9_]{3,}", goal.lower()))
         for capability in capabilities:
             tags.update(re.findall(r"[a-zA-Z0-9_]{3,}", capability.lower()))
+        for task in task_outcomes:
+            tags.update(re.findall(
+                r"[a-zA-Z0-9_]{3,}",
+                " ".join((task["instruction"], task["summary"], task["error"])).lower(),
+            ))
         tags = sorted(tag for tag in tags if tag not in _STOP_WORDS)[:24]
 
         return {
@@ -167,6 +185,7 @@ class M6ReflectionStore:
                 "blocked": len(blocked),
             },
             "capabilities": capabilities,
+            "task_outcomes": task_outcomes,
             "failures": failure_items,
             "blocked_tasks": blocked_items,
             "agent_failures": failed_agents,
@@ -217,6 +236,11 @@ class M6ReflectionStore:
                 str(item.get("lesson") or ""),
                 " ".join(str(tag) for tag in item.get("tags", [])),
                 " ".join(str(cap) for cap in item.get("capabilities", [])),
+                " ".join(
+                    " ".join(str(task.get(key) or "") for key in ("instruction", "summary", "error"))
+                    for task in item.get("task_outcomes", [])
+                    if isinstance(task, dict)
+                ),
             ]).lower()
             found = terms.intersection(re.findall(r"[a-zA-Z0-9_]{3,}", searchable))
             if not found:
