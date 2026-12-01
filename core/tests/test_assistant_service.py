@@ -367,3 +367,40 @@ def test_follow_up_turn_includes_previous_conversation(tmp_path: Path):
     turn = service.run_turn(request="Also handle negative values.", code="def f(x):\n    return x\n", language="python", filename="main.py", conversation=conversation)
     assert turn.success is True
     assert turn.conversation[-2]["content"] == "Also handle negative values."
+
+def test_m2_retrieves_relevant_prior_m6_reflection_on_later_turn(tmp_path: Path):
+    provider = FakeProvider({
+        "response": "A useful parser validation lesson is to check boundary conditions before applying a transformation.",
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(tmp_path / "experience.json"),
+        provider=provider,
+        model="test-model",
+    )
+    prior = service.reflection_store.record({
+        "run_id": "prior-parser-run",
+        "goal": "Parser validation should check boundary conditions",
+        "status": "completed_with_findings",
+        "tasks": [{
+            "task_id": "task_001",
+            "capability_id": "CAP-003",
+            "instruction": "Review parser validation.",
+            "status": "completed",
+            "depends_on": [],
+        }],
+        "agents": [],
+    })
+
+    turn = service.run_turn(
+        request="Tell me about parser validation lessons.",
+        code="",
+        language="unknown",
+        filename="main.py",
+    )
+
+    recalled = turn.learning_context["recent_m6_reflections"]
+    assert any(item["run_id"] == prior["run_id"] for item in recalled)
+    assert any(item["run_id"] == "prior-parser-run" for item in service.reflection_store.list())
+    assert turn.learning_context["m6_reflection"]["run_id"] == turn.agent_run["run_id"]
+
