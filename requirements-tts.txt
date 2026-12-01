@@ -1,0 +1,4 @@
+# Optional offline text-to-speech using voices already installed on the operating system.
+# Install with: pip install -r requirements-tts.txt
+# Windows uses SAPI5, macOS uses NSSpeechSynthesizer, Linux uses eSpeak.
+pyttsx3>=2.99,<3
