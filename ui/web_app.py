@@ -281,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"reminders": reminders.claim_due(limit=50)}); return
         if path == "/api/reminders":
             self._send(200, {"reminders": reminders.list(limit=300)}); return
+        if path == "/api/voice/status":
+            self._send(200, local_voice.status()); return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
@@ -296,7 +298,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
-            data = self._json_body()
+            data = self._json_body(max_bytes=23 * 1024 * 1024 if path == "/api/voice/transcribe" else 2 * 1024 * 1024)
+            if path == "/api/voice/transcribe":
+                encoded = str(data.get("audio_base64", "") or "")
+                if not encoded:
+                    self._send(400, {"error": "Audio payload is required."})
+                    return
+                try:
+                    audio = base64.b64decode(encoded, validate=True)
+                except (binascii.Error, ValueError):
+                    self._send(400, {"error": "Audio payload is not valid base64."})
+                    return
+                try:
+                    result = local_voice.transcribe(
+                        audio,
+                        mime_type=str(data.get("mime_type", "")),
+                        language=str(data.get("language", "auto")),
+                    )
+                except VoiceTranscriptionError as exc:
+                    self._send(503, {"error": str(exc), "voice": local_voice.status()})
+                    return
+                self._send(200, result)
+                return
             if path == "/api/sessions": self._send(201, sessions.create(str(data.get("title", "New chat")))); return
             if path == "/api/memories":
                 tags = data.get("tags", [])
