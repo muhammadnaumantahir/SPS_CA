@@ -27,7 +27,7 @@ from experience.evolution_trace import EvolutionTraceStore
 from layers.architecture import architecture_manifest
 from layers.layer_04_knowledge import KnowledgeCore
 from layers.layer_05_experience import ExperienceLog, Task
-from layers.layer_05_experience.long_term_learning import LongTermLearningStore
+from layers.layer_05_experience.long_term_learning import LongTermLearningStore, LongTermLearningStoreError
 from layers.layer_06_meta_learning import MetaLearner
 from layers.layer_07_adaptation import Adaptation
 from layers.layer_01_software_dna import SoftwareDNA
@@ -253,7 +253,18 @@ class SpsAssistantService:
 
             failure_patterns = self.meta_learning.analyze_failure_patterns(self.experience)
             recent_failure_capabilities = [task.selected_capability for task in recent_tasks if task.is_failure and task.selected_capability]
-            long_term_context = self.long_term.context()
+            long_term_rebuilt_from_experience = False
+            long_term_backup_path = ""
+            try:
+                long_term_context = self.long_term.context()
+            except LongTermLearningStoreError:
+                if self.long_term.path.exists():
+                    backup_path = self.long_term.path.with_suffix(self.long_term.path.suffix + ".corrupt")
+                    if not backup_path.exists():
+                        backup_path.write_bytes(self.long_term.path.read_bytes())
+                    long_term_backup_path = str(backup_path)
+                long_term_context = self.long_term.rebuild(self.experience)
+                long_term_rebuilt_from_experience = True
             recent_reflections = self.reflection_store.search(request, limit=4)
             learning_context = {
                 "failure_patterns": failure_patterns,
@@ -261,6 +272,8 @@ class SpsAssistantService:
                 "recent_failed_capabilities": recent_failure_capabilities,
                 "experience_count": len(self.experience.tasks),
                 "long_term_learning": long_term_context,
+                "long_term_rebuilt_from_experience": long_term_rebuilt_from_experience,
+                "long_term_corrupt_backup": long_term_backup_path,
                 "recent_m6_reflections": recent_reflections,
                 "code_knowledge_graph": code_graph_context,
             }
