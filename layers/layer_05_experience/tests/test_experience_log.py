@@ -96,3 +96,25 @@ def test_save_failure_patterns(tmp_path):
 
     data = json.loads(out_path.read_text())
     assert data == {"Timeout": 1}
+
+def test_corrupt_experience_history_is_preserved_and_rejected(tmp_path):
+    path = tmp_path / "experience_log.json"
+    original = "{not valid json"
+    path.write_text(original, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="invalid JSON"):
+        ExperienceLog.load_from_json(path)
+
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_experience_save_uses_atomic_temporary_replacement(tmp_path):
+    path = tmp_path / "experience_log.json"
+    log = ExperienceLog()
+    log.add_task(_task("task_atomic"))
+    log.save_to_json(path)
+
+    assert path.exists()
+    assert not path.with_suffix(path.suffix + ".tmp").exists()
+    assert len(ExperienceLog.load_from_json(path).tasks) == 1
+
