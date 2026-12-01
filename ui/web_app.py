@@ -41,6 +41,15 @@ sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 m6_reflections = M6ReflectionStore(ROOT / "runtime" / "m6_reflections.json")
 agent_recovery = agent_team.recover_interrupted_runs()
+agent_recovery_reflection_errors: list[str] = []
+for recovered_run_id in agent_recovery.get("recovered_run_ids", []):
+    recovered_run = agent_team.get_run(recovered_run_id)
+    if recovered_run is None:
+        continue
+    try:
+        m6_reflections.record(recovered_run)
+    except ReflectionStoreError as exc:
+        agent_recovery_reflection_errors.append(str(exc))
 code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
 personal_memories = PersonalMemoryStore(ROOT / "runtime" / "personal_memories.json")
 reminders = ReminderStore(ROOT / "runtime" / "reminders.json")
@@ -252,6 +261,7 @@ class Handler(BaseHTTPRequestHandler):
                 "reflections": reflections,
                 "reflection_error": reflection_error,
                 "startup_recovery": agent_recovery,
+                "startup_reflection_errors": agent_recovery_reflection_errors,
             })
             return
         if path == "/api/knowledge":
