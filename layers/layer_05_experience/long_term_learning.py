@@ -16,6 +16,10 @@ from .models import Task
 DEFAULT_LONG_TERM_PATH = "experience/logs/long_term_learning.json"
 
 
+class LongTermLearningStoreError(ValueError):
+    """Raised when derived learning data cannot be read safely."""
+
+
 class LongTermLearningStore:
     """Maintain bounded, queryable summaries derived from real Experience."""
 
@@ -118,9 +122,17 @@ class LongTermLearningStore:
             return {"schema_version": self.SCHEMA_VERSION}
         try:
             value = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return {"schema_version": self.SCHEMA_VERSION}
-        return value if isinstance(value, dict) else {"schema_version": self.SCHEMA_VERSION}
+        except json.JSONDecodeError as exc:
+            raise LongTermLearningStoreError(
+                f"Long-term learning summary contains invalid JSON: {self.path}"
+            ) from exc
+        except OSError as exc:
+            raise LongTermLearningStoreError(f"Could not read long-term learning summary: {exc}") from exc
+        if not isinstance(value, dict):
+            raise LongTermLearningStoreError(
+                f"Long-term learning summary has an unsupported structure: {self.path}"
+            )
+        return value
 
     def save(self, payload: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
