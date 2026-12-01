@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
+from brain.reflection_store import M6ReflectionStore
 from memory.personal_memory import PersonalMemoryStore
 from automation.reminder_store import ReminderError, ReminderStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
@@ -38,6 +39,7 @@ EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 
 sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
+m6_reflections = M6ReflectionStore(ROOT / "runtime" / "m6_reflections.json")
 agent_recovery = agent_team.recover_interrupted_runs()
 code_graph = CodeKnowledgeGraph(ROOT, ROOT / "runtime" / "code_graph.json")
 personal_memories = PersonalMemoryStore(ROOT / "runtime" / "personal_memories.json")
@@ -49,7 +51,7 @@ long_term = LongTermLearningStore(ROOT / "experience" / "logs" / "long_term_lear
 
 
 def service_for(model: str = "") -> SpsAssistantService:
-    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team, code_graph=code_graph, personal_memory_store=personal_memories, reminder_store=reminders)
+    return SpsAssistantService(registry_path=REGISTRY_PATH, experience_path=EXPERIENCE_PATH, model=model, agent_team=agent_team, code_graph=code_graph, personal_memory_store=personal_memories, reminder_store=reminders, reflection_store=m6_reflections)
 
 
 def capability_directory() -> list[dict[str, Any]]:
@@ -237,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/evaluation/latest": self._send(200, latest_evaluation()); return
         if path == "/api/evaluation/runs": self._send(200, {"runs": evaluation_runs()}); return
         if path == "/api/sessions": self._send(200, {"sessions": sessions.list()}); return
-        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20), "startup_recovery": agent_recovery}); return
+        if path == "/api/agents": self._send(200, {"agents": agent_team.definitions(), "runs": agent_team.list_runs(20), "reflections": m6_reflections.list(limit=12), "startup_recovery": agent_recovery}); return
         if path == "/api/knowledge":
             query = parse_qs(urlparse(self.path).query).get("q", [""])[0]
             self._send(200, code_graph.refresh_and_search(query, limit=20)); return
