@@ -49,3 +49,14 @@ def test_rebuild_recovers_derived_summary_without_reading_corrupt_file(tmp_path)
     assert rebuilt["total_tasks"] == 1
     assert store.context()["total_tasks"] == 1
 
+def test_long_term_summary_rejects_valid_json_with_invalid_nested_schema(tmp_path):
+    path = tmp_path / "learning.json"
+    original = '{"schema_version": 1, "total_tasks": 2, "capabilities": []}'
+    path.write_text(original, encoding="utf-8")
+    store = LongTermLearningStore(path)
+
+    with pytest.raises(LongTermLearningStoreError, match="capabilities"):
+        store.context()
+
+    assert path.read_text(encoding="utf-8") == original
+
