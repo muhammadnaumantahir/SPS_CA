@@ -198,3 +198,20 @@ def test_native_windows_system_speech_reports_missing_language_voice():
     with pytest.raises(LocalSystemTTSError, match="No installed ur"):
         tts.synthesize("السلام علیکم", language="ur-PK")
 
+def test_native_windows_system_speech_handles_empty_voice_list():
+    def fake_run(command, **kwargs):
+        return SimpleNamespace(returncode=0, stdout="null", stderr="")
+
+    tts = LocalSystemTTS(
+        platform_name="Windows",
+        powershell_executable="powershell.exe",
+        command_runner=fake_run,
+    )
+
+    status = tts.status()
+
+    assert status["available"] is False
+    assert status["backend"] == "windows-system-speech"
+    assert status["voices"] == []
+    assert status["languages"] == []
+
