@@ -408,6 +408,10 @@ class SpsAssistantService:
                 agent_run = finish_agent_run(
                     "Recorded the conversational interaction in Layer 5 Experience; no source capability was executed."
                 )
+                if m6_reflection:
+                    learning_context["m6_reflection"] = m6_reflection
+                if m6_reflection_error:
+                    learning_context["m6_reflection_error"] = m6_reflection_error
                 trace(
                     "Layer 3 · Cognitive",
                     "Respond to a general assistant message",
@@ -707,6 +711,10 @@ class SpsAssistantService:
             self._record_experience(request=request, language=language, selected_capability=selected, success=success, outcome=assistant_message, elapsed=perf_counter() - start)
             self.agent_team.start_agent(agent_run_id, "M6")
             agent_run = finish_agent_run(f"Recorded this turn as {'success' if success else 'failure'} in Layer 5 Experience; selected capability: {selected or 'none'}.")
+            if m6_reflection:
+                learning_context["m6_reflection"] = m6_reflection
+            if m6_reflection_error:
+                learning_context["m6_reflection_error"] = m6_reflection_error
             trace("M1–M6 Agent Team", "Complete coordinated agent run", "Specialist work, review and learning are recorded in one shared task board.", "M1 coordinated, M2 assembled context, M3 planned, M4 executed, M5 reviewed and M6 recorded the outcome.", agent_run_id=agent_run_id, status=agent_run["status"], agents=[{"id": item["id"], "status": item["status"]} for item in agent_run["agents"]])
             optimization_plan = self.optimization_cycles.assess_after_task([cap.id for cap in self.registry.list_all_capabilities() if cap.status == "active"])
             learning_context["optimization_cycle"] = optimization_plan.to_dict()
