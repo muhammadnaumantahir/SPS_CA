@@ -404,3 +404,33 @@ def test_m2_retrieves_relevant_prior_m6_reflection_on_later_turn(tmp_path: Path)
     assert any(item["run_id"] == "prior-parser-run" for item in service.reflection_store.list())
     assert turn.learning_context["m6_reflection"]["run_id"] == turn.agent_run["run_id"]
 
+def test_service_rebuilds_corrupt_long_term_summary_from_experience(tmp_path: Path):
+    experience_path = tmp_path / "experience.json"
+    experience_path.write_text(json.dumps({"tasks": [], "metrics": {}}), encoding="utf-8")
+    summary_path = tmp_path / "long_term_learning.json"
+    corrupt_content = "{not valid long-term json"
+    summary_path.write_text(corrupt_content, encoding="utf-8")
+    provider = FakeProvider({
+        "response": "I can continue using the preserved Experience history.",
+    })
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(experience_path),
+        provider=provider,
+        model="test-model",
+    )
+
+    turn = service.run_turn(
+        request="What did Mia learn about parser boundaries?",
+        code="",
+        language="unknown",
+        filename="main.py",
+    )
+
+    backup_path = summary_path.with_suffix(summary_path.suffix + ".corrupt")
+    assert turn.success is True
+    assert turn.learning_context["long_term_rebuilt_from_experience"] is True
+    assert turn.learning_context["long_term_corrupt_backup"] == str(backup_path)
+    assert backup_path.read_text(encoding="utf-8") == corrupt_content
+    assert service.long_term.context()["total_tasks"] == 0
+
