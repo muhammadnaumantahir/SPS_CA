@@ -145,8 +145,9 @@ async function loadAgents(){
       subTasks.map((task,index)=>`<article class="agent-task-row"><div class="agent-task-row-head"><b>${esc(task.task_id||('task_'+(index+1)))}</b><span class="task-state ${esc(task.status||'pending')}">${esc(task.status||'pending')}</span></div><p>${esc(task.instruction||'')}</p><small>${esc(task.capability_id||'No capability')}${task.depends_on?.length?' · depends on '+esc(task.depends_on.join(', ')):''}</small>${task.summary?`<div class="task-result-summary">${esc(task.summary)}</div>`:''}${task.error?`<div class="task-result-error">${esc(task.error)}</div>`:''}</article>`).join('')
     ):'<div class="empty-state">The latest run has no capability subtasks. General conversation does not require code tasks.</div>';
     const reflections=data.reflections||[];
-    const reflectionWarning=data.reflection_error
-      ? `<div class="task-result-error">M6 reflection storage needs attention: ${esc(data.reflection_error)}. Existing run history remains available; the reflection file was not reset.</div>`
+    const reflectionIssue=data.reflection_error||(data.startup_reflection_errors||[]).join('; ');
+    const reflectionWarning=reflectionIssue
+      ? `<div class="task-result-error">M6 reflection storage needs attention: ${esc(reflectionIssue)}. Existing run history remains available; the reflection file was not reset.</div>`
       : '';
     $('agentReflections').innerHTML=reflectionWarning+(reflections.length?reflections.map(reflection=>{
       const counts=reflection.task_counts||{};
