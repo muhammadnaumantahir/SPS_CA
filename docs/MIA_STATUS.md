@@ -17,7 +17,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Persistent chat sessions | JSON-backed atomic session writes, thread-safe read-modify-write operations and fail-closed corruption handling | Session persistence, corruption-preservation and concurrent-create tests added; execution pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records; malformed JSON is preserved and reported rather than overwritten | Focused persistence and corruption-preservation tests added; execution pending |
-| M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization/restart recovery and structured M6 reflections; M2 retrieves relevant prior lessons | Lifecycle, recovery, reflection-store and service integration tests added; execution pending |
+| M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization/restart recovery and structured M6 reflections with bounded task evidence; M2 retrieves relevant prior lessons by goal or failure detail | Lifecycle, recovery, reflection-store, task-evidence search and service retrieval tests added; execution pending |
 | M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies, capability intent/language policy and allow one correction retry after an invalid model plan | Planner retry, policy and registry-migration tests added; execution pending |
 | M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
@@ -92,6 +92,6 @@ Start the web app with:
 python -m ui.web_app
 ```
 
-Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board and M6 reflections match the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board, M6 task evidence and reflections match the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
 
 **Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
