@@ -284,7 +284,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/reminders":
             self._send(200, {"reminders": reminders.list(limit=300)}); return
         if path == "/api/voice/status":
-            self._send(200, local_voice.status()); return
+            status = local_voice.status()
+            status["local_tts"] = local_system_tts.status()
+            self._send(200, status)
+            return
         if path.startswith("/api/sessions/"):
             s = sessions.get(path.rsplit("/", 1)[-1]); self._send(200, s) if s else self._send(404, {"error": "session not found"}); return
         if path == "/api/evolution": self._send(200, {"events": evolution.list_events(200)}); return
