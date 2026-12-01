@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 class SessionStore:
     def __init__(self, path: str | Path = "runtime/sessions.json") -> None:
         self.path = Path(path)
+        self._lock = threading.RLock()
 
     @staticmethod
     def _now() -> str:
@@ -55,19 +57,20 @@ class SessionStore:
             "language_confidence": 0.0,
             "model": "",
         }
-        data = self._load()
-        data["sessions"][session["id"]] = session
-        self._save(data)
+        with self._lock:
+            data = self._load()
+            data["sessions"][session["id"]] = session
+            self._save(data)
         return session
-
     def list(self) -> list[dict[str, Any]]:
-        sessions = list(self._load()["sessions"].values())
+        with self._lock:
+            sessions = list(self._load()["sessions"].values())
         sessions.sort(key=lambda item: item.get("updated_at", ""), reverse=True)
         return [self._summary(item) for item in sessions]
-
     def get(self, session_id: str) -> dict[str, Any] | None:
-        return self._load()["sessions"].get(session_id)
-
+        with self._lock:
+            session = self._load()["sessions"].get(session_id)
+            return dict(session) if session is not None else None
     def save(
         self,
         session_id: str,
@@ -79,30 +82,30 @@ class SessionStore:
         model: str,
         title: str | None = None,
     ) -> dict[str, Any]:
-        data = self._load()
-        session = data["sessions"].get(session_id)
-        if session is None:
-            session = self.create(title or "New chat")
+        with self._lock:
             data = self._load()
-        session.update({
-            "updated_at": self._now(),
-            "conversation": conversation,
-            "code": code,
-            "filename": filename or "main.py",
-            "detected_language": language,
-            "language_confidence": float(language_confidence),
-            "model": model or "",
-        })
-        if title:
-            session["title"] = title.strip()[:80] or session["title"]
-        elif session.get("title") == "New chat":
-            user_turns = [m.get("content", "") for m in conversation if m.get("role") == "user"]
-            if user_turns:
-                session["title"] = user_turns[0].strip().replace("\n", " ")[:60] or "New chat"
-        data["sessions"][session_id] = session
-        self._save(data)
-        return session
-
+            session = data["sessions"].get(session_id)
+            if session is None:
+                session = self.create(title or "New chat")
+                data = self._load()
+            session.update({
+                "updated_at": self._now(),
+                "conversation": conversation,
+                "code": code,
+                "filename": filename or "main.py",
+                "detected_language": language,
+                "language_confidence": float(language_confidence),
+                "model": model or "",
+            })
+            if title:
+                session["title"] = title.strip()[:80] or session["title"]
+            elif session.get("title") == "New chat":
+                user_turns = [m.get("content", "") for m in conversation if m.get("role") == "user"]
+                if user_turns:
+                    session["title"] = user_turns[0].strip().replace("\n", " ")[:60] or "New chat"
+            data["sessions"][session_id] = session
+            self._save(data)
+            return dict(session)
     def search_memory(self, query: str, *, exclude_session_id: str = "", limit: int = 5, max_chars: int = 900) -> list[dict[str, Any]]:
         """Retrieve relevant excerpts from older chats using local lexical matching."""
         import re
@@ -144,14 +147,13 @@ class SessionStore:
                 break
         return results
     def delete(self, session_id: str) -> bool:
-        data = self._load()
-        if session_id not in data["sessions"]:
-            return False
-        del data["sessions"][session_id]
-        self._save(data)
-        return True
-
-    @staticmethod
+        with self._lock:
+            data = self._load()
+            if session_id not in data["sessions"]:
+                return False
+            del data["sessions"][session_id]
+            self._save(data)
+            return True
     def _summary(session: dict[str, Any]) -> dict[str, Any]:
         messages = session.get("conversation", [])
         last = next((m for m in reversed(messages) if m.get("role") == "user"), None)
