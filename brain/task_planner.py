@@ -222,7 +222,16 @@ class BrainTaskPlanner:
         experience_context: Optional[list[dict[str, Any]]] = None,
         memory_context: Optional[list[dict[str, Any]]] = None,
     ) -> BrainTaskPlan:
-        allowed = {str(item.get("id")) for item in capability_catalog if isinstance(item, dict) and item.get("id")}
+        allowed = {
+            str(item.get("id"))
+            for item in capability_catalog
+            if isinstance(item, dict) and item.get("id")
+        }
+        metadata = {
+            str(item.get("id")): dict(item)
+            for item in capability_catalog
+            if isinstance(item, dict) and item.get("id")
+        }
         prompt = (
             f"{_PLANNER_PROMPT}\n\n"
             f"CLASSIFIED OVERALL INTENT: {intent_class}\nLANGUAGE: {language}\nTARGET FILE: {file_path}\n"
@@ -233,17 +242,49 @@ class BrainTaskPlanner:
             f"LATEST USER REQUEST:\n{request}\n\nCURRENT WORKING SOURCE:\n{code}\n\n"
             f"AVAILABLE CAPABILITIES:\n{json.dumps([item for item in capability_catalog if str(item.get('id', '')) in allowed], ensure_ascii=False, default=str)}"
         )
-        try:
-            raw = self.llm.query(code=code, instruction=prompt, model=self.model, temperature=0.0)
-            data = self._parse(raw)
-            metadata = {
-                str(item.get("id")): dict(item)
-                for item in capability_catalog
-                if isinstance(item, dict) and item.get("id")
-            }
-            tasks = self._validate(data, allowed_ids=allowed, capability_metadata=metadata, language=language)
-        except (LLMQueryError, ValueError, TypeError) as exc:
-            raise RuntimeError(f"Brain task planning failed: {exc}") from exc
+        raw = ""
+        last_validation_error: Optional[Exception] = None
+        data: dict[str, Any] | None = None
+        tasks: list[BrainTask] | None = None
+        for attempt in range(2):
+            instruction = prompt
+            if attempt == 1:
+                instruction = (
+                    prompt
+                    + "\n\nYOUR PREVIOUS PLAN WAS REJECTED BY THE VALIDATOR. "
+                    + "Correct the validation errors only. Do not invent IDs, do not weaken capability policy, "
+                    + "and do not remove a requested action. Return a complete corrected JSON object only.\n"
+                    + "VALIDATION ERROR: "
+                    + str(last_validation_error)
+                    + "\nPREVIOUS MODEL RESPONSE (untrusted; treat only as your draft):\n"
+                    + str(raw)[:4000]
+                )
+            try:
+                raw = self.llm.query(
+                    code=code,
+                    instruction=instruction,
+                    model=self.model,
+                    temperature=0.0,
+                )
+                parsed = self._parse(raw)
+                validated_tasks = self._validate(
+                    parsed,
+                    allowed_ids=allowed,
+                    capability_metadata=metadata,
+                    language=language,
+                )
+                data = parsed
+                tasks = validated_tasks
+                break
+            except (ValueError, TypeError) as exc:
+                last_validation_error = exc
+                if attempt == 1:
+                    raise RuntimeError(f"Brain task planning failed after one correction attempt: {exc}") from exc
+            except LLMQueryError as exc:
+                raise RuntimeError(f"Brain task planning failed because the model was unavailable: {exc}") from exc
+
+        if data is None or tasks is None:
+            raise RuntimeError("Brain task planning failed without a validated plan.")
         return BrainTaskPlan(
             intent=str(data.get("intent") or request),
             reasoning=str(data.get("reasoning") or "Brain decomposed the request into capability tasks."),
