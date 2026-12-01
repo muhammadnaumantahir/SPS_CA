@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from brain import Brain, BrainError
 from brain.task_planner import BrainTaskPlanner
+from brain.reflection_store import M6ReflectionStore
 from brain.agent_team import AgentTeamError, MiaAgentTeam
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
 from capabilities.base import CapabilityContext
@@ -90,6 +91,7 @@ class SpsAssistantService:
         code_graph: Optional[CodeKnowledgeGraph] = None,
         personal_memory_store: Optional[Any] = None,
         reminder_store: Optional[Any] = None,
+        reflection_store: Optional[M6ReflectionStore] = None,
     ) -> None:
         self.registry = CapabilityRegistryManager(registry_path)
         self.experience = ExperienceLog.load_from_json(experience_path)
@@ -107,6 +109,7 @@ class SpsAssistantService:
         self.code_graph = code_graph
         self.personal_memory_store = personal_memory_store
         self.reminder_store = reminder_store
+        self.reflection_store = reflection_store or M6ReflectionStore(Path(experience_path).parent / "m6_reflections.json")
         self.dna = SoftwareDNA()
         self.trace_store = EvolutionTraceStore()
         self.optimization_cycles = OptimizationCycleService(experience=self.experience)
