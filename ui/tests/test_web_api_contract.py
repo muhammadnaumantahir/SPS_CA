@@ -246,3 +246,23 @@ def test_startup_recovery_records_m6_reflections_for_interrupted_runs():
     assert 'm6_reflections.record(recovered_run)' in source
     assert '"recovered_run_ids": [run_id for run_id in recovered_run_ids if run_id]' in team
 
+def test_local_offline_voice_api_and_web_controls_are_exposed():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    voice = Path("voice/local_transcriber.py").read_text(encoding="utf-8")
+
+    assert 'path == "/api/voice/status"' in source
+    assert 'path == "/api/voice/transcribe"' in source
+    assert "base64.b64decode(encoded, validate=True)" in source
+    assert "23 * 1024 * 1024 if path == \"/api/voice/transcribe\"" in source
+    assert 'id="voiceMode"' in html
+    assert '<option value="local">Local offline</option>' in html
+    assert '<option value="browser">Browser recognition</option>' in html
+    assert "new MediaRecorder" in js
+    assert "getUserMedia" in js
+    assert "transcribeLocalVoice" in js
+    assert "runtime_downloads" in voice
+    assert "device=\"cpu\"" in voice
+    assert "compute_type=\"int8\"" in voice
+
