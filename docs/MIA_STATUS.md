@@ -15,6 +15,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | General assistant conversation | Non-code messages use a dedicated Brain response path with conversation, knowledge, experience and memory context; still recorded by M1–M6 | General conversation routing tests added; runtime model availability pending |
 | Explicit remember from chat | Clear remember/save phrasing creates user-approved memories; ordinary messages and reminders are not auto-saved; obvious credentials are rejected | Memory-store and assistant integration tests added; execution pending |
 | Persistent chat sessions | JSON-backed atomic session writes, thread-safe read-modify-write operations and fail-closed corruption handling | Session persistence, corruption-preservation and concurrent-create tests added; execution pending |
+| Layer 5 Experience and long-term learning | Append-only Experience history uses atomic writes and fails closed on corruption; derived long-term summary is backed up and rebuilt from preserved Experience when invalid | Experience corruption/atomic-write, long-term summary recovery and assistant-service tests added; execution pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records; malformed JSON is preserved and reported rather than overwritten | Focused persistence and corruption-preservation tests added; execution pending |
 | M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization/restart recovery with reflection backfill for interrupted runs, structured M6 reflections with bounded task evidence, and M2 retrieval of relevant prior lessons by goal or failure detail | Lifecycle, recovery, reflection-store, task-evidence search, service retrieval and startup-recovery backfill tests added; execution pending |
@@ -61,7 +62,7 @@ These areas must remain open until their implementation and evidence are availab
 
 - Preserve all ten SPS layers and keep the Brain separate from capabilities.
 - Local Ollama remains the default model route; paid APIs are not required for the core path.
-- Runtime sessions, agent runs, personal memories, reminders and the source graph are stored under `runtime/` and excluded from Git. JSON stores use atomic replacement and fail closed on malformed records rather than silently replacing user data with an empty store.
+- Runtime sessions, agent runs, personal memories, reminders and the source graph are stored under `runtime/` and excluded from Git. JSON stores use atomic replacement and fail closed on malformed records rather than silently replacing user data with an empty store. Layer 5 Experience is the authoritative append-only task history; the long-term summary can be rebuilt from it after backing up a corrupt derived file.
 - Personal facts are only persisted through explicit memory-save operations; old conversation excerpts are a separate recall source.
 - Code-graph indexing reads source metadata and does not execute indexed files.
 - Layer 8 candidate tests run in a disposable copy of the project with secret-file exclusions, pytest plugin autoload disabled and a 120-second timeout; this protects the active checkout from ordinary test writes but is not an OS-level network/filesystem sandbox. True isolation remains an open requirement before broad autonomous self-modification.
@@ -76,7 +77,7 @@ Run these focused checks first:
 pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py brain/tests/test_reflection_store.py
 pytest -q automation/tests/test_reminder_store.py
 pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/layer_08_evolution/tests/test_controlled_evolution.py layers/capability_registry/tests/test_registry_manager.py brain/tests/test_ai_evolution.py
-pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
+pytest -q layers/layer_04_knowledge/tests/test_code_graph.py layers/layer_05_experience/tests/test_experience_log.py layers/layer_05_experience/tests/test_long_term_learning.py memory/tests/test_personal_memory.py
 pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
 ```
 
