@@ -145,11 +145,14 @@ async function loadAgents(){
       subTasks.map((task,index)=>`<article class="agent-task-row"><div class="agent-task-row-head"><b>${esc(task.task_id||('task_'+(index+1)))}</b><span class="task-state ${esc(task.status||'pending')}">${esc(task.status||'pending')}</span></div><p>${esc(task.instruction||'')}</p><small>${esc(task.capability_id||'No capability')}${task.depends_on?.length?' · depends on '+esc(task.depends_on.join(', ')):''}</small>${task.summary?`<div class="task-result-summary">${esc(task.summary)}</div>`:''}${task.error?`<div class="task-result-error">${esc(task.error)}</div>`:''}</article>`).join('')
     ):'<div class="empty-state">The latest run has no capability subtasks. General conversation does not require code tasks.</div>';
     const reflections=data.reflections||[];
-    $('agentReflections').innerHTML=reflections.length?reflections.map(reflection=>{
+    const reflectionWarning=data.reflection_error
+      ? `<div class="task-result-error">M6 reflection storage needs attention: ${esc(data.reflection_error)}. Existing run history remains available; the reflection file was not reset.</div>`
+      : '';
+    $('agentReflections').innerHTML=reflectionWarning+(reflections.length?reflections.map(reflection=>{
       const counts=reflection.task_counts||{};
       const actions=(reflection.next_actions||[]).map(action=>`<li>${esc(action)}</li>`).join('');
       return `<article class="agent-reflection-row"><div class="agent-reflection-head"><b>${esc(reflection.goal||'Agent run')}</b><span class="task-state ${esc(reflection.run_status||'unknown')}">${esc(String(reflection.run_status||'unknown').replaceAll('_',' '))}</span></div><div class="agent-reflection-counts">${esc(counts.completed||0)} completed · ${esc(counts.failed||0)} failed · ${esc(counts.blocked||0)} blocked</div><p>${esc(reflection.lesson||'No reflection recorded.')}</p>${actions?`<ul>${actions}</ul>`:''}<small>${esc(timeLabel(reflection.created_at))}</small></article>`;
-    }).join(''):'<div class="empty-state">M6 reflections will appear after Mia records its first agent run.</div>';
+    }).join(''):'<div class="empty-state">M6 reflections will appear after Mia records its first agent run.</div>');
     $('agentHistory').innerHTML=runs.length?runs.slice(0,10).map(run=>`<div class="agent-history-row"><div><strong>${esc(run.goal||'Agent task')}</strong><small>${esc(run.run_id||'')}</small></div><span>${esc(String(run.status||'unknown').replaceAll('_',' '))} · ${esc(timeLabel(run.created_at))}</span></div>`).join(''):'<div class="empty-state">Mia has not recorded an agent run yet.</div>';
   } catch(error) {
     $('agentOverview').innerHTML='';
