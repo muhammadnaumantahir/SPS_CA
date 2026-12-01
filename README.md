@@ -227,17 +227,17 @@ The model is stored under `models/voice/faster-whisper-base` and is excluded fro
 
 ## Local system speech output
 
-The **Speak replies** control supports both browser speech and an optional local system-voice backend. The local backend uses voices already installed in Windows SAPI5, macOS NSSpeechSynthesizer or Linux eSpeak through `pyttsx3`; it generates a WAV on the Mia server and returns it to the browser. It does not download speech models or contact a hosted TTS service.
+The **Speak replies** control supports both browser speech and local system-voice output. On **Windows**, Mia uses the built-in .NET `System.Speech` synthesizer through local PowerShell; no Python TTS package or neural model download is required. It generates a WAV on the Mia server and returns it to the browser. On **macOS/Linux**, Mia uses the optional `pyttsx3` adapter with the operating system's installed speech engine.
 
-Optional setup:
+On Windows, choose **Local system voice** in Chat. To enable Urdu output, install an Urdu speech voice in Windows; Mia selects only a voice whose installed culture matches the requested language and reports clearly when none is available. Output quality and supported languages depend on the voices installed on the host.
+
+On macOS/Linux, install the optional adapter:
 
 ```bash
 pip install -r requirements-tts.txt
 ```
 
-Choose **Local system voice** in Chat's speech-output selector. Mia matches the requested language against installed voice metadata and reports clearly when an English or Urdu voice is not installed. To add Urdu output, install an Urdu speech voice in the operating system first. Output quality, supported languages and playback behavior depend on the host's speech engine. The current upstream pyttsx3 release metadata lists Python classifiers through 3.13; Python 3.14 installation/driver compatibility has not been verified, so use a compatible Python environment if the optional package fails to install.
-
-**Voice boundary:** Offline input uses the optional faster-whisper model; offline output uses installed OS voices, not a bundled neural voice. Browser SpeechRecognition and browser SpeechSynthesis remain available as fallbacks. Wake-word detection and interruption handling are not yet implemented.
+The optional OS-voice path does not download models or contact a hosted TTS service. **Voice boundary:** offline input uses the optional faster-whisper model; offline output uses installed OS voices, not a bundled neural voice. Browser SpeechRecognition and browser SpeechSynthesis remain available as fallbacks. Wake-word detection and interruption handling are not yet implemented.
 
 ## Local reminders
 
