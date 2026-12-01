@@ -192,3 +192,14 @@ def test_explicit_chat_reminder_rejects_ambiguous_daylight_saving_time(tmp_path)
             now=now,
         )
 
+def test_corrupt_reminder_store_is_preserved_and_rejected(tmp_path):
+    path = tmp_path / "reminders.json"
+    original = "{not valid json"
+    path.write_text(original, encoding="utf-8")
+    store = ReminderStore(path)
+
+    with pytest.raises(ReminderError, match="invalid JSON"):
+        store.create("Do not overwrite history", "2026-12-02T09:00:00+00:00")
+
+    assert path.read_text(encoding="utf-8") == original
+
