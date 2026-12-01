@@ -1,4 +1,5 @@
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 
 from ui.session_store import SessionStore
 
@@ -67,3 +68,15 @@ def test_search_memory_returns_empty_for_generic_or_unmatched_query(tmp_path):
 
     assert store.search_memory("and the please") == []
     assert store.search_memory("unrelated spacecraft topic") == []
+
+def test_concurrent_session_creates_do_not_overwrite_each_other(tmp_path):
+    store = SessionStore(tmp_path / "sessions.json")
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        created = list(executor.map(lambda index: store.create(f"Chat {index}"), range(40)))
+
+    persisted = store.list()
+    assert len(created) == 40
+    assert len(persisted) == 40
+    assert {item["id"] for item in created} == {item["id"] for item in persisted}
+
