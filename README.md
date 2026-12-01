@@ -194,7 +194,7 @@ M1–M6 are coordinated in-process around the existing Brain and SPS capability 
 
 ## Layer 5 Experience durability
 
-The append-only Experience log is the source of truth for task outcomes. It is saved using atomic replacement and refuses to load malformed JSON, invalid task records or invalid metrics rather than treating corruption as an empty history. The long-term learning summary is derived from Experience; it validates nested summary structure and, if corrupt, Mia preserves a `.corrupt` copy and rebuilds the summary from the intact Experience log. This recovery does not invent missing Experience records.
+The append-only Experience log is the source of truth for task outcomes. It is saved using atomic replacement, serializes appends with a process-wide per-path lock shared across request-scoped service instances, and refuses to load malformed JSON, invalid task records or invalid metrics rather than treating corruption as an empty history. The long-term learning summary is derived from Experience; it validates nested summary structure and, if corrupt, Mia preserves a `.corrupt` copy and rebuilds the summary from the intact Experience log. This recovery does not invent missing Experience records.
 
 ## M6 learning reflections
 
