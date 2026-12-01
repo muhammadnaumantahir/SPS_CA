@@ -285,3 +285,20 @@ def test_local_system_tts_api_and_chat_output_mode_are_exposed():
     assert "runtime_downloads" in tts
     assert "No installed Urdu system voice" in tts
 
+def test_local_system_tts_is_optional_and_returns_audio_wav():
+    server = Path("ui/web_app.py").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    optional = Path("requirements-tts.txt").read_text(encoding="utf-8")
+
+    assert 'path == "/api/voice/synthesize"' in server
+    assert 'self._send(200, audio, "audio/wav")' in server
+    assert 'response_type = content_type if content_type.startswith("audio/")' in server
+    assert 'id="ttsMode"' in html
+    assert "value=\"browser\"" in html
+    assert "value=\"local\"" in html
+    assert "fetch('/api/voice/synthesize'" in js
+    assert "audio.play()" in js
+    assert "pyttsx3>=2.99" in optional
+    assert "requirements-tts.txt" not in Path("requirements.txt").read_text(encoding="utf-8")
+
