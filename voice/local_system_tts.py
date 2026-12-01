@@ -51,7 +51,7 @@ class LocalSystemTTS:
                 value = raw.decode("utf-8", errors="ignore")
             else:
                 value = str(raw)
-            value = value.replace("\\x05", "").replace("\x00", "").lower()
+            value = value.replace(chr(5), "").replace(chr(0), "").replace("\\x05", "").lower()
             values.update(token for token in value.replace("_", "-").split() if token)
             values.update(token for token in value.replace("_", "-").split("-") if token)
         identity = " ".join((str(getattr(voice, "id", "")), str(getattr(voice, "name", "")))).lower()
