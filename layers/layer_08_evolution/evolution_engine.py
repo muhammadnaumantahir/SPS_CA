@@ -439,11 +439,14 @@ def {names[2]}():
                 env["SPS_CA_REPO_ROOT"] = str(sandbox_root)
                 env["PYTHONPATH"] = str(sandbox_root)
                 env["PYTHONIOENCODING"] = "utf-8"
+                env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
                 completed = subprocess.run(
                     [
                         sys.executable,
                         "-m",
                         "pytest",
+                        "-p",
+                        "pytest_cov.plugin",
                         str(candidate_tests),
                         "-v",
                         f"--cov={candidate_module}",
