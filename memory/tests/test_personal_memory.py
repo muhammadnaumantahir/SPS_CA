@@ -80,3 +80,14 @@ def test_explicit_memory_store_rejects_credentials(tmp_path):
         store.save_explicit_chat_request("Remember that my API key is abc123.")
     assert store.count() == 0
 
+def test_corrupt_personal_memory_store_is_preserved_and_rejected(tmp_path):
+    path = tmp_path / "personal_memories.json"
+    original = "{not valid json"
+    path.write_text(original, encoding="utf-8")
+    store = PersonalMemoryStore(path)
+
+    with pytest.raises(ValueError, match="invalid JSON"):
+        store.add("This must not overwrite old data", category="fact")
+
+    assert path.read_text(encoding="utf-8") == original
+
