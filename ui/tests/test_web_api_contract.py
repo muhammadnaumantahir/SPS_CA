@@ -220,3 +220,15 @@ def test_agents_dashboard_renders_persisted_m4_subtasks():
     assert "def fail_task(" in agent_team
     assert "def block_task(" in agent_team
 
+def test_m6_reflections_are_exposed_in_agents_api_and_dashboard():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+
+    assert "from brain.reflection_store import M6ReflectionStore" in source
+    assert 'reflection_store=m6_reflections' in source
+    assert '"reflections": m6_reflections.list(limit=12)' in source
+    assert 'id="agentReflections"' in html
+    assert "const reflections=data.reflections||[]" in js
+    assert "M6 reflections will appear" in js
+
