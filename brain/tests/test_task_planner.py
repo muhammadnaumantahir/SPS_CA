@@ -1,3 +1,5 @@
+import json
+
 from brain.task_planner import BrainTaskPlanner
 
 
@@ -280,3 +282,96 @@ def test_canonical_empty_allow_list_uses_canonical_intent_mapping():
         language="python",
     )
     assert tasks[0].capability_id == "CAP-003"
+
+def test_planner_retries_once_with_validation_feedback():
+    class FakeProvider:
+        pass
+
+    planner = BrainTaskPlanner(provider=FakeProvider(), model="test-model")
+    responses = [
+        json.dumps({
+            "intent": "Inspect the parser",
+            "reasoning": "The first draft selects an unknown capability.",
+            "intent_class": "analysis",
+            "tasks": [{
+                "id": "task_001",
+                "instruction": "Analyze the parser for defects.",
+                "intent_class": "analysis",
+                "capability_id": "CAP-999",
+                "depends_on": [],
+            }],
+        }),
+        json.dumps({
+            "intent": "Inspect the parser",
+            "reasoning": "The corrected draft uses an eligible capability.",
+            "intent_class": "analysis",
+            "tasks": [{
+                "id": "task_001",
+                "instruction": "Analyze the parser for defects.",
+                "intent_class": "analysis",
+                "capability_id": "CAP-003",
+                "depends_on": [],
+            }],
+        }),
+    ]
+    calls = []
+
+    def fake_query(**kwargs):
+        calls.append(kwargs)
+        return responses.pop(0)
+
+    planner.llm.query = fake_query
+    result = planner.plan(
+        request="Analyze the parser.",
+        code="def parse(value): return value",
+        language="python",
+        file_path="parser.py",
+        intent_class="analysis",
+        capability_catalog=[{
+            "id": "CAP-003",
+            "generated": False,
+            "status": "active",
+            "supported_languages": ["python"],
+        }],
+    )
+
+    assert len(calls) == 2
+    assert result.tasks[0].capability_id == "CAP-003"
+    assert "VALIDATION ERROR" in calls[1]["instruction"]
+    assert "CAP-999" in calls[1]["instruction"]
+
+
+def test_planner_stops_after_one_invalid_correction_attempt():
+    class FakeProvider:
+        pass
+
+    planner = BrainTaskPlanner(provider=FakeProvider(), model="test-model")
+    calls = []
+
+    def fake_query(**kwargs):
+        calls.append(kwargs)
+        return "not valid JSON"
+
+    planner.llm.query = fake_query
+
+    try:
+        planner.plan(
+            request="Analyze the parser.",
+            code="",
+            language="python",
+            file_path="parser.py",
+            intent_class="analysis",
+            capability_catalog=[{
+                "id": "CAP-003",
+                "generated": False,
+                "status": "active",
+                "supported_languages": ["python"],
+            }],
+        )
+    except RuntimeError as exc:
+        assert "after one correction attempt" in str(exc)
+    else:
+        raise AssertionError("planner must stop after the bounded correction attempt")
+
+    assert len(calls) == 2
+
