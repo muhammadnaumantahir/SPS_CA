@@ -156,7 +156,7 @@ class M6ReflectionStore:
                 "instruction": str(item.get("instruction") or "")[:400],
                 "status": str(item.get("status") or "unknown"),
                 "summary": str(item.get("summary") or "")[:500],
-                "findings": list(item.get("findings") or [])[:5],
+                "findings": [json.dumps(value, ensure_ascii=False, default=str)[:500] for value in list(item.get("findings") or [])[:5]],
                 "error": str(item.get("error") or "")[:500],
                 "depends_on": list(item.get("depends_on") or [])[:12],
             }
