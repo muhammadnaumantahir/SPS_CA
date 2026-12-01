@@ -51,9 +51,11 @@ class LocalSystemTTS:
                 value = raw.decode("utf-8", errors="ignore")
             else:
                 value = str(raw)
-            value = value.replace(chr(5), "").replace(chr(0), "").replace("\\x05", "").lower()
-            values.update(token for token in value.replace("_", "-").split() if token)
-            values.update(token for token in value.replace("_", "-").split("-") if token)
+            value = value.replace(chr(5), "").replace(chr(0), "").strip().lower()
+            for locale in value.replace("_", "-").split():
+                language_code = locale.split("-", 1)[0]
+                if language_code:
+                    values.add(language_code)
         identity = " ".join((str(getattr(voice, "id", "")), str(getattr(voice, "name", "")))).lower()
         if "urdu" in identity or "ur-" in identity:
             values.add("ur")
