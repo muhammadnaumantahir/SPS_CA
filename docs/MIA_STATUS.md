@@ -64,7 +64,7 @@ These areas must remain open until their implementation and evidence are availab
 - Runtime sessions, agent runs, personal memories, reminders and the source graph are stored under `runtime/` and excluded from Git. JSON stores use atomic replacement and fail closed on malformed records rather than silently replacing user data with an empty store.
 - Personal facts are only persisted through explicit memory-save operations; old conversation excerpts are a separate recall source.
 - Code-graph indexing reads source metadata and does not execute indexed files.
-- Layer 8 candidate tests run in a disposable copy of the project with a 120-second timeout; this protects the active checkout from ordinary test writes but is not an OS-level network/filesystem sandbox. True isolation remains an open requirement before broad autonomous self-modification.
+- Layer 8 candidate tests run in a disposable copy of the project with secret-file exclusions, pytest plugin autoload disabled and a 120-second timeout; this protects the active checkout from ordinary test writes but is not an OS-level network/filesystem sandbox. True isolation remains an open requirement before broad autonomous self-modification.
 - M5's Python AST check is a syntax preflight only. It is not a substitute for project tests, security review or runtime verification.
 - Browser speech support depends on the selected browser and may use browser-managed services; it is not described as fully offline.
 
