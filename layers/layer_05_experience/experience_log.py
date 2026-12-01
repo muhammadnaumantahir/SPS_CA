@@ -9,6 +9,7 @@ against a stable history (see Section 21, Metrics & Measurement Framework).
 from __future__ import annotations
 
 import json
+import threading
 from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Optional, Union
@@ -21,6 +22,20 @@ DEFAULT_FAILURE_PATTERNS_PATH = "experience/logs/failure_patterns.json"
 
 class ExperienceLog:
     """Append-only collection of :class:`Task` records plus derived metrics."""
+
+    _path_locks: Dict[str, threading.RLock] = {}
+    _path_locks_guard = threading.Lock()
+
+    @classmethod
+    def path_lock(cls, path: Union[str, Path]) -> threading.RLock:
+        """Return one process-wide lock for all instances using the same log path."""
+        key = str(Path(path).expanduser().resolve())
+        with cls._path_locks_guard:
+            lock = cls._path_locks.get(key)
+            if lock is None:
+                lock = threading.RLock()
+                cls._path_locks[key] = lock
+            return lock
 
     def __init__(self, tasks: Optional[List[Task]] = None) -> None:
         self.tasks: List[Task] = list(tasks) if tasks else []
