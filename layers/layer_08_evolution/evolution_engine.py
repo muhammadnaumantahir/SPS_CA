@@ -417,11 +417,14 @@ def {names[2]}():
             ".git", ".venv", "venv", "env", "node_modules", "__pycache__",
             ".pytest_cache", ".mypy_cache", ".ruff_cache", ".coverage",
             "runtime", "data", "dist", "build",
+            ".env", ".env.*", ".aws", ".azure", ".ssh", ".config",
+            "*.pem", "*.key", "*.p12", "*.pfx",
+            "credentials.json", "secrets.json", "service-account*.json",
         )
         try:
             with tempfile.TemporaryDirectory(prefix="mia-layer8-validation-") as temporary:
                 sandbox_root = Path(temporary) / "project"
-                shutil.copytree(source_root, sandbox_root, ignore=ignore)
+                shutil.copytree(source_root, sandbox_root, ignore=ignore, symlinks=True)
                 candidate_module = sandbox_root / relative_module
                 candidate_tests = candidate_module / "tests.py"
                 if not candidate_tests.is_file():
