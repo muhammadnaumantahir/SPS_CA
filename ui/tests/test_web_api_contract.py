@@ -266,3 +266,22 @@ def test_local_offline_voice_api_and_web_controls_are_exposed():
     assert "device=\"cpu\"" in voice
     assert "compute_type=\"int8\"" in voice
 
+def test_local_system_tts_api_and_chat_output_mode_are_exposed():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    html = Path("ui/web/index.html").read_text(encoding="utf-8")
+    js = Path("ui/web/app.js").read_text(encoding="utf-8")
+    tts = Path("voice/local_system_tts.py").read_text(encoding="utf-8")
+
+    assert "from voice.local_system_tts import LocalSystemTTS, LocalSystemTTSError" in source
+    assert "status[\"local_tts\"] = local_system_tts.status()" in source
+    assert 'path == "/api/voice/synthesize"' in source
+    assert "local_system_tts.synthesize(" in source
+    assert 'self._send(200, audio, "audio/wav")' in source
+    assert 'id="ttsMode"' in html
+    assert '<option value="local">Local system voice</option>' in html
+    assert "fetch('/api/voice/synthesize'" in js
+    assert "new Audio(objectUrl)" in js
+    assert "Local speech output unavailable" in js
+    assert "runtime_downloads" in tts
+    assert "No installed Urdu system voice" in tts
+
