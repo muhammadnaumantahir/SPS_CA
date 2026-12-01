@@ -117,6 +117,8 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
     project = tmp_path / "project"
     generated = project / "capabilities" / "generated" / "cap_011"
     generated.mkdir(parents=True)
+    (project / ".env").write_text("TOKEN=do-not-copy", encoding="utf-8")
+    (project / "private.key").write_text("PRIVATE KEY", encoding="utf-8")
     (project / "capabilities" / "__init__.py").write_text("", encoding="utf-8")
     (project / "capabilities" / "base.py").write_text("# test fixture\n", encoding="utf-8")
     (generated / "__init__.py").write_text("", encoding="utf-8")
@@ -134,6 +136,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
         observed["command"] = command
         observed["repo_root"] = Path(env["SPS_CA_REPO_ROOT"])
         observed["env_keys"] = set(env)
+        observed["secret_files_absent"] = not (cwd_path / ".env").exists() and not (cwd_path / "private.key").exists()
         assert cwd_path != project
         assert cwd_path.is_relative_to(tmp_path)
         assert candidate_tests.is_relative_to(cwd_path)
@@ -155,6 +158,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
     assert observed["timeout"] == 120
     assert observed["command"][3:5] == ["-p", "pytest_cov.plugin"]
     assert observed["repo_root"] == observed["cwd"]
+    assert observed["secret_files_absent"] is True
     assert observed["env_keys"] <= {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC", "SPS_CA_REPO_ROOT", "PYTHONPATH", "PYTHONIOENCODING"}
     assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" in observed["env_keys"]
     assert (generated / "capability.py").read_text(encoding="utf-8") == "VALUE = 1\n"
