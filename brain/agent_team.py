@@ -82,12 +82,20 @@ class MiaAgentTeam:
         return datetime.now(timezone.utc).isoformat()
 
     def _load(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {"schema_version": self.SCHEMA_VERSION, "runs": []}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return {"schema_version": self.SCHEMA_VERSION, "runs": []}
+        except json.JSONDecodeError as exc:
+            raise AgentTeamError(
+                f"Agent-run history contains invalid JSON and was left untouched: {self.path}"
+            ) from exc
+        except OSError as exc:
+            raise AgentTeamError(f"Could not read agent-run history: {exc}") from exc
         if not isinstance(data, dict) or not isinstance(data.get("runs"), list):
-            return {"schema_version": self.SCHEMA_VERSION, "runs": []}
+            raise AgentTeamError(
+                f"Agent-run history has an unsupported structure and was left untouched: {self.path}"
+            )
         return data
 
     def _save(self, data: dict[str, Any]) -> None:
