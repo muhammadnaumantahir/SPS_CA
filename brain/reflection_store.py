@@ -104,7 +104,23 @@ class M6ReflectionStore:
             for item in blocked
         ]
 
-        if not tasks:
+        failed_agents = [
+            {
+                "agent_id": str(item.get("id") or ""),
+                "error": str(item.get("error") or item.get("output") or "Agent did not complete")[:600],
+            }
+            for item in agents
+            if item.get("status") in {"failed", "blocked"}
+        ]
+
+        if not tasks and failed_agents:
+            agent_names = ", ".join(item["agent_id"] for item in failed_agents)
+            lesson = (
+                f"The run stopped before M4 created capability tasks; affected agent(s): {agent_names}. "
+                "Resolve the earlier planning, memory or governance failure before retrying."
+            )
+            next_actions = ["Review the failed agent output and correct the prerequisite before starting a new run."]
+        elif not tasks:
             lesson = (
                 "This was a general assistant conversation; no capability execution evidence "
                 "was produced. Do not infer a reusable coding capability from this run."
@@ -153,6 +169,7 @@ class M6ReflectionStore:
             "capabilities": capabilities,
             "failures": failure_items,
             "blocked_tasks": blocked_items,
+            "agent_failures": failed_agents,
             "m5_review": m5_output[:1200],
             "lesson": lesson,
             "next_actions": next_actions[:4],
