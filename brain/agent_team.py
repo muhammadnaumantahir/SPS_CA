@@ -415,6 +415,7 @@ class MiaAgentTeam:
         recovered = 0
         failed = 0
         blocked = 0
+        recovered_run_ids: list[str] = []
         with self._lock:
             data = self._load()
             now = self._now()
@@ -467,9 +468,15 @@ class MiaAgentTeam:
                     run["version"] = int(run.get("version", 0)) + 1
                     self._refresh_status(run)
                     recovered += 1
+                    recovered_run_ids.append(str(run.get("run_id") or ""))
             if recovered:
                 self._save(data)
-        return {"recovered_runs": recovered, "failed_agents": failed, "blocked_agents": blocked}
+        return {
+            "recovered_runs": recovered,
+            "failed_agents": failed,
+            "blocked_agents": blocked,
+            "recovered_run_ids": [run_id for run_id in recovered_run_ids if run_id],
+        }
 
     def finish_run(self, run_id: str) -> dict[str, Any]:
         with self._lock:
