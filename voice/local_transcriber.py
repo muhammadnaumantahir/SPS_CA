@@ -57,9 +57,9 @@ class LocalWhisperTranscriber:
         ]
         try:
             import importlib.util
-            installed = importlib.util.find_spec("faster_whisper") is not None
+            installed = self._model_factory is not None or importlib.util.find_spec("faster_whisper") is not None
         except (ImportError, ValueError):
-            installed = False
+            installed = self._model_factory is not None
         return {
             "available": installed and not missing,
             "backend_installed": installed,
