@@ -25,6 +25,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
 | Layer 8 AI capability promotion | Generated IDs begin at CAP-011 after the ten canonical seed IDs; candidate identity and ID collision, intent policy, language metadata and AST contracts are checked before writes; tests run in a disposable copy with secret-file and symlink exclusions, minimal environment, plugin autoload disabled and timeout; DNA/Governance gate canonical Layer-9 admission; base direct registration fails closed | Promotion, rollback, safety, policy, and copy-boundary tests added; execution pending; temporary-copy runner is not OS-level isolation |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
+| Offline local voice input | Optional local faster-whisper CPU/int8 transcription, local model directory only, one-time model setup script, MediaRecorder UI and bounded audio API; browser recognition is a fallback | Transcriber/unit and API/UI contract tests added; package/model installation, microphone and browser runtime checks pending |
 | Local reminders | Timezone-aware atomic reminder store, explicit chat scheduling, complete/delete controls and acknowledged/retryable browser notifications; malformed JSON is preserved | Reminder storage/parser, retry, DST and corruption-preservation tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
 | Agent dashboard | Recent M1–M6 runs, persistent M4 task breakdown and M6 lesson/next-action reflections; interrupted runs are recovered at server startup | Browser/API contract tests added; browser check pending |
@@ -52,7 +53,7 @@ These areas must remain open until their implementation and evidence are availab
 2. Independent and parallel M1–M6 workers, queued task leases, durable task checkpoints for true resume, and controlled retries. Task states are persisted and interrupted tasks are marked failed/blocked at startup; LLM/capability work is not automatically replayed.
 3. Stronger repository graph support (more language parsers, symbol resolution, call-site accuracy, cross-project indexing and incremental watch mode).
 4. Autonomous exploration, curiosity, scheduled research and proactive suggestions with user-configurable permissions and quiet hours.
-5. Fully local/offline speech-to-text and text-to-speech, wake-word detection and interruption handling.
+5. Fully offline speech output (local TTS), wake-word detection and interruption handling. Local speech-to-text is now an optional faster-whisper path; runtime model installation and device checks remain pending.
 6. Safe computer control with an explicit allowlist, preview/approval gates, audit trail and rollback.
 7. Advanced visual/3D assistant interface.
 8. Runtime packaging, installation/startup checks and end-to-end browser verification.
@@ -93,6 +94,6 @@ Start the web app with:
 python -m ui.web_app
 ```
 
-Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board, M6 task evidence and reflections match the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice (install the optional base model first; test English and Urdu locally, then browser fallback), Agents (confirm the task board, M6 task evidence and reflections match the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
 
 **Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
