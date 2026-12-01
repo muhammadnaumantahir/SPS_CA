@@ -214,6 +214,38 @@ try {{
         )
 
     def status(self) -> dict[str, Any]:
+        if self._uses_native_windows_speech:
+            try:
+                with self._lock:
+                    voices = self._windows_voices()
+                summary = [
+                    {
+                        "id": str(item.get("id", "")),
+                        "name": str(item.get("name") or item.get("id", "")),
+                        "languages": sorted({
+                            str(locale).lower().split("-", 1)[0]
+                            for locale in item.get("languages", [])
+                            if str(locale).strip()
+                        }),
+                    }
+                    for item in voices
+                ]
+                return {
+                    "available": bool(summary),
+                    "backend": "windows-system-speech",
+                    "runtime_downloads": False,
+                    "voice_count": len(summary),
+                    "voices": summary[:50],
+                    "languages": sorted({language for item in summary for language in item["languages"]}),
+                }
+            except LocalSystemTTSError as exc:
+                return {
+                    "available": False,
+                    "backend": "windows-system-speech",
+                    "error": str(exc),
+                    "runtime_downloads": False,
+                    "voices": [],
+                }
         try:
             with self._lock:
                 engine = self._create_engine()
@@ -263,6 +295,9 @@ try {{
         if len(text) > _MAX_TEXT_LENGTH:
             raise LocalSystemTTSError(f"Speech text exceeds {_MAX_TEXT_LENGTH} characters.")
         rate = min(max(int(rate), 100), 240)
+        if self._uses_native_windows_speech:
+            with self._lock:
+                return self._synthesize_windows(text, language=language, rate=rate)
         temporary_path: Path | None = None
         with self._lock:
             engine = self._create_engine()
