@@ -132,6 +132,20 @@ class LongTermLearningStore:
             raise LongTermLearningStoreError(
                 f"Long-term learning summary has an unsupported structure: {self.path}"
             )
+        for key in ("capabilities", "failure_patterns", "languages", "feedback"):
+            if key in value and not isinstance(value[key], dict):
+                raise LongTermLearningStoreError(
+                    f"Long-term learning summary field {key!r} has an unsupported structure: {self.path}"
+                )
+        if "recent_outcomes" in value and not isinstance(value["recent_outcomes"], list):
+            raise LongTermLearningStoreError(
+                f"Long-term learning summary field 'recent_outcomes' must be a list: {self.path}"
+            )
+        total_tasks = value.get("total_tasks")
+        if total_tasks is not None and (not isinstance(total_tasks, int) or total_tasks < 0):
+            raise LongTermLearningStoreError(
+                f"Long-term learning summary field 'total_tasks' is invalid: {self.path}"
+            )
         return value
 
     def save(self, payload: dict[str, Any]) -> None:
