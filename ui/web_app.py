@@ -303,6 +303,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
         try:
+            if path == "/api/voice/synthesize":
+                data = self._json_body(max_bytes=128 * 1024)
+                try:
+                    audio = local_system_tts.synthesize(
+                        str(data.get("text", "")),
+                        language=str(data.get("language", "en")),
+                        rate=int(data.get("rate", 175)),
+                    )
+                except LocalSystemTTSError as exc:
+                    self._send(503, {"error": str(exc), "voice": local_system_tts.status()})
+                    return
+                self._send(200, audio, "audio/wav")
+                return
             data = self._json_body(max_bytes=23 * 1024 * 1024 if path == "/api/voice/transcribe" else 2 * 1024 * 1024)
             if path == "/api/voice/transcribe":
                 encoded = str(data.get("audio_base64", "") or "")
