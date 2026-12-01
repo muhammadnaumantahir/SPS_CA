@@ -236,3 +236,12 @@ def test_m6_reflections_are_exposed_in_agents_api_and_dashboard():
     assert "the reflection file was not reset" in js
     assert "M6 reflections will appear" in js
 
+def test_startup_recovery_records_m6_reflections_for_interrupted_runs():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    team = Path("brain/agent_team.py").read_text(encoding="utf-8")
+
+    assert 'agent_recovery = agent_team.recover_interrupted_runs()' in source
+    assert 'for recovered_run_id in agent_recovery.get("recovered_run_ids", [])' in source
+    assert 'm6_reflections.record(recovered_run)' in source
+    assert '"recovered_run_ids": [run_id for run_id in recovered_run_ids if run_id]' in team
+
