@@ -139,3 +139,12 @@ def test_experience_history_rejects_invalid_metrics_structure(tmp_path):
 
     assert path.read_text(encoding="utf-8") == original
 
+def test_experience_log_instances_share_lock_for_same_resolved_path(tmp_path):
+    first_path = tmp_path / "experience.json"
+    second_path = tmp_path / "." / "experience.json"
+
+    first = ExperienceLog.path_lock(first_path)
+    second = ExperienceLog.path_lock(second_path)
+
+    assert first is second
+
