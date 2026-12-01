@@ -131,6 +131,7 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
         observed["cwd"] = cwd_path
         observed["tests"] = candidate_tests
         observed["timeout"] = timeout
+        observed["command"] = command
         observed["repo_root"] = Path(env["SPS_CA_REPO_ROOT"])
         observed["env_keys"] = set(env)
         assert cwd_path != project
@@ -152,8 +153,10 @@ def test_generated_capability_tests_run_from_disposable_project_copy(tmp_path: P
     assert result.passed is True
     assert result.tests_run == 1
     assert observed["timeout"] == 120
+    assert observed["command"][3:5] == ["-p", "pytest_cov.plugin"]
     assert observed["repo_root"] == observed["cwd"]
     assert observed["env_keys"] <= {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC", "SPS_CA_REPO_ROOT", "PYTHONPATH", "PYTHONIOENCODING"}
+    assert "PYTEST_DISABLE_PLUGIN_AUTOLOAD" in observed["env_keys"]
     assert (generated / "capability.py").read_text(encoding="utf-8") == "VALUE = 1\n"
     assert "not an OS-level network/filesystem sandbox" in result.output
 
