@@ -103,6 +103,7 @@ def test_recover_interrupted_run_blocks_unfinished_work_and_records_m6(tmp_path)
 
     assert recovery["recovered_runs"] == 1
     assert recovery["failed_agents"] == 1
+    assert run_id in recovery["recovered_run_ids"]
     assert recovered is not None
     statuses = {item["id"]: item["status"] for item in recovered["agents"]}
     assert statuses["M3"] == "failed"
