@@ -319,16 +319,19 @@ async function speakReply(text){
       activeLocalTtsUrl=objectUrl;
       const audio=new Audio(objectUrl);
       activeLocalTtsAudio=audio;
-      audio.onended=()=>{
+      const releaseAudio=()=>{
         URL.revokeObjectURL(objectUrl);
         if(activeLocalTtsUrl===objectUrl) activeLocalTtsUrl=null;
         if(activeLocalTtsAudio===audio) activeLocalTtsAudio=null;
       };
-      audio.onerror=()=>{
-        URL.revokeObjectURL(objectUrl);
-        if(activeLocalTtsAudio===audio) activeLocalTtsAudio=null;
-      };
-      await audio.play();
+      audio.onended=releaseAudio;
+      audio.onerror=releaseAudio;
+      try{
+        await audio.play();
+      }catch(playError){
+        releaseAudio();
+        throw playError;
+      }
     }catch(error){
       const setupHint=localTtsStatus.backend==='windows-system-speech'?'Install a matching speech voice in Windows Settings.':'Install requirements-tts.txt and make sure the operating system has a matching speech voice.';
       showDrawer('Local speech output unavailable',`<p>${esc(error.message||'Could not play local speech.')}</p><p>${esc(setupHint)}</p>`);
