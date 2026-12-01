@@ -106,8 +106,188 @@ async function send(){
   }
 }
 let activeRecognition = null;
-function speakReply(text){ if(!('speechSynthesis' in window)||!text) return; window.speechSynthesis.cancel(); const utterance=new SpeechSynthesisUtterance(String(text).slice(0,5000)); utterance.lang=$('voiceLanguage')?.value||'en-US'; utterance.rate=1; window.speechSynthesis.speak(utterance); }
-function startVoiceInput(){ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SpeechRecognition){ showDrawer('Voice input unavailable','<p>This browser does not provide speech recognition. Use a supported Chromium-based browser or type your message.</p>'); return; } if(activeRecognition){ activeRecognition.stop(); return; } const recognition=new SpeechRecognition(); activeRecognition=recognition; recognition.lang=$('voiceLanguage')?.value||'en-US'; recognition.interimResults=false; recognition.maxAlternatives=1; recognition.continuous=false; recognition.onstart=()=>{ $('voiceBtn').classList.add('listening'); $('voiceBtn').textContent='● Listening…'; }; recognition.onresult=e=>{ const transcript=e.results?.[0]?.[0]?.transcript?.trim(); if(transcript){ $('request').value=transcript; send(); } }; recognition.onerror=e=>{ if(e.error!=='no-speech'&&e.error!=='aborted') showDrawer('Voice input error',`<p>${esc(e.error||'Speech recognition failed.')}</p>`); }; recognition.onend=()=>{ activeRecognition=null; $('voiceBtn').classList.remove('listening'); $('voiceBtn').textContent='🎙 Voice'; }; try{ recognition.start(); }catch(e){ activeRecognition=null; showDrawer('Could not start microphone',`<p>${esc(e.message)}</p>`); } }
+let activeRecorder = null;
+let activeMicrophone = null;
+function localVoiceLanguage(){
+  const choice=$('voiceLanguage')?.value||'en-US';
+  if(choice.toLowerCase().startsWith('ur')) return 'ur';
+  if(choice.toLowerCase().startsWith('en')) return 'en';
+  return 'auto';
+}
+function resetVoiceButton(){
+  if($('voiceBtn')){
+    $('voiceBtn').classList.remove('listening');
+    $('voiceBtn').textContent='🎙 Voice';
+  }
+}
+function stopVoiceCapture(){
+  if(activeRecognition){
+    try{activeRecognition.stop();}catch(_){}
+  }
+  if(activeRecorder&&activeRecorder.state!=='inactive'){
+    activeRecorder.stop();
+  }
+}
+function startBrowserVoiceInput(){
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){
+    showDrawer('Browser voice unavailable','<p>This browser does not provide speech recognition. Choose Local offline and install the local Whisper model, or type your message.</p>');
+    return;
+  }
+  if(activeRecognition){activeRecognition.stop();return;}
+  const recognition=new SpeechRecognition();
+  activeRecognition=recognition;
+  recognition.lang=$('voiceLanguage')?.value||'en-US';
+  recognition.interimResults=false;
+  recognition.maxAlternatives=1;
+  recognition.continuous=false;
+  recognition.onstart=()=>{
+    $('voiceBtn').classList.add('listening');
+    $('voiceBtn').textContent='● Listening…';
+  };
+  recognition.onresult=e=>{
+    const transcript=e.results?.[0]?.[0]?.transcript?.trim();
+    if(transcript){$('request').value=transcript;send();}
+  };
+  recognition.onerror=e=>{
+    if(e.error!=='no-speech'&&e.error!=='aborted'){
+      showDrawer('Browser voice error',`<p>${esc(e.error||'Speech recognition failed.')}</p>`);
+    }
+  };
+  recognition.onend=()=>{
+    activeRecognition=null;
+    resetVoiceButton();
+  };
+  try{recognition.start();}
+  catch(e){
+    activeRecognition=null;
+    resetVoiceButton();
+    showDrawer('Could not start microphone',`<p>${esc(e.message)}</p>`);
+  }
+}
+async function transcribeLocalVoice(blob,mimeType){
+  const dataUrl=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result||''));
+    reader.onerror=()=>reject(new Error('Could not read the recorded audio.'));
+    reader.readAsDataURL(blob);
+  });
+  const audioBase64=dataUrl.split(',',2)[1]||'';
+  const response=await fetch('/api/voice/transcribe',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      audio_base64:audioBase64,
+      mime_type:mimeType||blob.type||'audio/webm',
+      language:localVoiceLanguage()
+    })
+  });
+  let data;
+  try{data=await response.json();}
+  catch(_){throw new Error('Mia returned an unreadable voice response.');}
+  if(!response.ok) throw new Error(data?.error||`Local transcription failed (${response.status}).`);
+  const transcript=String(data.text||'').trim();
+  if(!transcript) throw new Error('No speech was detected. Please try again.');
+  $('request').value=transcript;
+  if($('chatMeta')) $('chatMeta').textContent=`Local offline voice · ${String(data.language||'auto').toUpperCase()}`;
+  await send();
+}
+async function startLocalVoiceInput(){
+  if(activeRecorder){
+    if(activeRecorder.state!=='inactive') activeRecorder.stop();
+    return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+    showDrawer('Local microphone unavailable','<p>This browser does not support local audio recording. Try a current Chromium-based browser or choose Browser recognition.</p>');
+    return;
+  }
+  try{
+    activeMicrophone=await navigator.mediaDevices.getUserMedia({audio:{
+      channelCount:1,
+      echoCancellation:true,
+      noiseSuppression:true,
+      autoGainControl:true
+    }});
+    const candidates=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
+    const mimeType=candidates.find(type=>MediaRecorder.isTypeSupported(type))||'';
+    const recorder=mimeType?new MediaRecorder(activeMicrophone,{mimeType}):new MediaRecorder(activeMicrophone);
+    const chunks=[];
+    activeRecorder=recorder;
+    recorder.ondataavailable=event=>{
+      if(event.data&&event.data.size) chunks.push(event.data);
+    };
+    recorder.onstart=()=>{
+      $('voiceBtn').classList.add('listening');
+      $('voiceBtn').textContent='● Recording… tap to stop';
+    };
+    recorder.onerror=event=>{
+      showDrawer('Local recording error',`<p>${esc(event.error?.message||'Audio recording failed.')}</p>`);
+    };
+    recorder.onstop=async()=>{
+      const recordedMime=recorder.mimeType||mimeType||'audio/webm';
+      const blob=new Blob(chunks,{type:recordedMime});
+      activeRecorder=null;
+      if(activeMicrophone){
+        activeMicrophone.getTracks().forEach(track=>track.stop());
+        activeMicrophone=null;
+      }
+      resetVoiceButton();
+      if(!blob.size){
+        showDrawer('No audio recorded','<p>Try recording again and speak after the recording indicator appears.</p>');
+        return;
+      }
+      if(blob.size>16*1024*1024){
+        showDrawer('Recording too large','<p>Keep voice messages under 16 MB and try again.</p>');
+        return;
+      }
+      $('voiceBtn').textContent='Transcribing…';
+      $('voiceBtn').disabled=true;
+      try{
+        await transcribeLocalVoice(blob,recordedMime);
+      }catch(error){
+        showDrawer('Offline transcription unavailable',`<p>${esc(error.message)}</p><p>Local voice needs the optional faster-whisper package and a preinstalled model. See the voice setup instructions in the repository README.</p>`);
+      }finally{
+        $('voiceBtn').disabled=false;
+        resetVoiceButton();
+      }
+    };
+    recorder.start(500);
+    window.setTimeout(()=>{
+      if(activeRecorder===recorder&&recorder.state!=='inactive') recorder.stop();
+    },60000);
+  }catch(error){
+    if(activeMicrophone){
+      activeMicrophone.getTracks().forEach(track=>track.stop());
+      activeMicrophone=null;
+    }
+    activeRecorder=null;
+    resetVoiceButton();
+    showDrawer('Could not start local microphone',`<p>${esc(error.message||'Microphone permission was denied.')}</p>`);
+  }
+}
+function startVoiceInput(){
+  const mode=$('voiceMode')?.value||'local';
+  if(mode==='browser') return startBrowserVoiceInput();
+  return startLocalVoiceInput();
+}
+async function loadLocalVoiceStatus(){
+  try{
+    const status=await api('/api/voice/status');
+    const option=$('voiceMode')?.querySelector('option[value="local"]');
+    if(option){
+      option.textContent=status.available?'Local offline':'Local offline · setup needed';
+    }
+  }catch(_){}
+}
+function speakReply(text){
+  if(!('speechSynthesis' in window)||!text) return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(String(text).slice(0,5000));
+  utterance.lang=$('voiceLanguage')?.value||'en-US';
+  utterance.rate=1;
+  window.speechSynthesis.speak(utterance);
+}
+
 async function feedback(messageIndex,type){ const m=state.conversation[messageIndex]; if(!m?.turnData) return; const td=m.turnData; const capability=td.capability_results?.at(-1)?.capability_id||''; try { const d=await api('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:state.sessionId,turn_id:Math.ceil(messageIndex/2),feedback:type,request:td.intent||td.brain?.intent||'',code:td.output_code||state.code,language:td.language||state.language,language_confidence:td.language_confidence||state.confidence,capability_id:capability})}); m.turnData={...td,feedback:type,feedback_result:d.evolution}; renderMessages(); if(type==='agree'){ showDrawer('Feedback recorded',`<div class="feedback-result"><div class="evidence-grid"><div><span>Signal</span><strong>Positive</strong></div><div><span>Action</span><strong>Retain</strong></div><div><span>Evolution</span><strong>No new capability</strong></div></div><p>${esc(d.evolution?.reasoning||'The accepted result is retained as positive evidence for future reuse.')}</p></div>`); } else { const ev=d.evolution||{}; showDrawer(ev.decision==='create'?'Capability created':'Evolution analysis',evolutionPanel(ev)); await refreshEvolution(); } } catch(e){ showDrawer('Feedback error',`<p>${esc(e.message)}</p>`); } }
 function evolutionPanel(e){ return `<div class="evidence-grid"><div><span>Decision</span><strong class="decision ${esc(e.decision||'defer')}">${esc(e.decision||'defer')}</strong></div><div><span>Disagreements</span><strong>${esc(e.disagreement_count)}</strong></div><div><span>Pattern</span><strong>${esc(e.failure_pattern||'—')}</strong></div></div><h3>Why</h3><p>${esc(e.reasoning||'No reasoning supplied.')}</p><h3>Evidence</h3><p>${esc(e.evidence_summary||'—')}</p>${e.created_capability_id?`<div class="created-callout"><strong>${esc(e.created_capability_id)} · ${esc(e.capability_name||'New capability')}</strong><p>This capability was registered through the Evolution layer and can now be reused.</p></div>`:''}<pre class="trace-pre">${esc(JSON.stringify(e,null,2))}</pre>`; }
 async function loadArchitecture(){ const d=await api('/api/architecture'); $('architectureFlow').innerHTML=(d.layers||[]).map((l,i)=>`<button class="layer-card ${i===0?'first':''}" onclick='showDrawer(${JSON.stringify(esc(l.name))},${JSON.stringify(`<p>${esc(l.purpose)}</p><div class="chip-row">${(l.sub_components||[]).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`)})'><span>L${String(l.number).padStart(2,'0')}</span><div><strong>${esc(l.name)}</strong><small>${esc(l.purpose)}</small></div><b>›</b></button>`).join('<div class="flow-line">↓</div>'); $('architectureAside').innerHTML=`<div class="eyebrow">SEPARATE SERVICE</div><h2>🧠 Brain</h2><p>The model intelligence remains separate from the ten layers and executable capabilities.</p><div class="evidence-grid"><div><span>Provider</span><strong>${esc(d.brain?.default_provider||'Ollama')}</strong></div><div><span>Replaceable</span><strong>${d.brain?.replaceable?'Yes':'No'}</strong></div></div><h3>Supporting subsystems</h3><div class="chip-row">${(d.supporting_subsystems||[]).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`; }
@@ -322,4 +502,4 @@ async function pollReminderNotifications(){
   }
 }
 function switchView(view){ state.view=view; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.side-nav').forEach(v=>v.classList.toggle('active',v.dataset.view===view)); const target=$(`view-${view}`); if(target) target.classList.add('active'); $('pageTitle').textContent=view[0].toUpperCase()+view.slice(1); closeSidebar(); if(view==='agents') loadAgents(); if(view==='knowledge') loadKnowledge($('knowledgeQuery').value||''); if(view==='memory') loadMemories($('memorySearch').value||''); if(view==='reminders') loadReminders(); if(view==='architecture') loadArchitecture(); if(view==='capabilities') loadCapabilities(); if(view==='evolution') refreshEvolution(); }
-document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; $('reminderTimezone').textContent='Timezone: '+reminderTimezone(); $('reminderForm').onsubmit=createReminder; $('enableReminderNotifications').onclick=enableReminderNotifications; $('refreshReminders').onclick=loadReminders; $('memoryForm').onsubmit=saveMemory; $('memorySearch').oninput=()=>loadMemories($('memorySearch').value||''); $('knowledgeForm').onsubmit=e=>{e.preventDefault();loadKnowledge($('knowledgeQuery').value||'');}; $('knowledgeRefresh').onclick=()=>loadKnowledge($('knowledgeQuery').value||''); $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); if('Notification' in window&&Notification.permission==='granted') await pollReminderNotifications(); window.setInterval(pollReminderNotifications,30000); });
+document.addEventListener('DOMContentLoaded',async()=>{ $('voiceBtn').onclick=startVoiceInput; await loadLocalVoiceStatus(); $('reminderTimezone').textContent='Timezone: '+reminderTimezone(); $('reminderForm').onsubmit=createReminder; $('enableReminderNotifications').onclick=enableReminderNotifications; $('refreshReminders').onclick=loadReminders; $('memoryForm').onsubmit=saveMemory; $('memorySearch').oninput=()=>loadMemories($('memorySearch').value||''); $('knowledgeForm').onsubmit=e=>{e.preventDefault();loadKnowledge($('knowledgeQuery').value||'');}; $('knowledgeRefresh').onclick=()=>loadKnowledge($('knowledgeQuery').value||''); $('newChatBtn').onclick=newChat; $('sessionSearch').oninput=renderSessions; $('chatForm').onsubmit=e=>{e.preventDefault();send();}; $('codeToggle').onclick=()=>$('codePanel').classList.toggle('hidden'); $('clearCode').onclick=()=>{$('code').value='';state.code='';renderChatInsights();}; $('drawerClose').onclick=closeDrawer; $('drawer').querySelector('.drawer-backdrop').onclick=closeDrawer; $('capSearch').oninput=renderCapabilities; $('mobileMenu').onclick=()=>{ const open=!document.body.classList.contains('sidebar-open'); document.body.classList.toggle('sidebar-open',open); $('mobileMenu').textContent=open?'×':'☰'; }; document.addEventListener('click',e=>{ if(window.innerWidth<=900&&document.body.classList.contains('sidebar-open')&&!$('sidebar').contains(e.target)&&e.target!==$('mobileMenu')) closeSidebar(); }); document.querySelectorAll('.side-nav').forEach(b=>b.onclick=()=>switchView(b.dataset.view)); await refreshSessions(); if(state.sessions[0]) await openSession(state.sessions[0].id); else await newChat(); if('Notification' in window&&Notification.permission==='granted') await pollReminderNotifications(); window.setInterval(pollReminderNotifications,30000); });
