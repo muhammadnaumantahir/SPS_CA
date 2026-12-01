@@ -81,6 +81,8 @@ pytest -q automation/tests/test_reminder_store.py
 pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/layer_08_evolution/tests/test_controlled_evolution.py layers/capability_registry/tests/test_registry_manager.py brain/tests/test_ai_evolution.py
 pytest -q layers/layer_04_knowledge/tests/test_code_graph.py layers/layer_05_experience/tests/test_experience_log.py layers/layer_05_experience/tests/test_long_term_learning.py memory/tests/test_personal_memory.py
 pytest -q core/tests/test_assistant_service.py ui/tests/test_web_api_contract.py
+pytest -q voice/tests/test_local_transcriber.py voice/tests/test_local_system_tts.py
+pytest -q ui/tests/test_session_store.py
 ```
 
 Then run the full repository suite when ready:
