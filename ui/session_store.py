@@ -21,13 +21,26 @@ class SessionStore:
             return {"sessions": {}}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {"sessions": {}}
-        except (OSError, json.JSONDecodeError):
-            return {"sessions": {}}
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"Chat-session store contains invalid JSON and was left untouched: {self.path}"
+            ) from exc
+        except OSError as exc:
+            raise ValueError(f"Could not read chat-session store: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("sessions"), dict):
+            raise ValueError(
+                f"Chat-session store has an unsupported structure and was left untouched: {self.path}"
+            )
+        return data
 
     def _save(self, data: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(self.path)
 
     def create(self, title: str = "New chat") -> dict[str, Any]:
         session = {
