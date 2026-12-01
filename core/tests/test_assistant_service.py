@@ -393,7 +393,7 @@ def test_m2_retrieves_relevant_prior_m6_reflection_on_later_turn(tmp_path: Path)
     })
 
     turn = service.run_turn(
-        request="Tell me what Mia learned about parser boundaries.",
+        request="Tell me about parser boundary conditions.",
         code="",
         language="unknown",
         filename="main.py",
