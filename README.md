@@ -194,7 +194,7 @@ M1–M6 are coordinated in-process around the existing Brain and SPS capability 
 
 ## M6 learning reflections
 
-M6 creates one reflection per finalized agent run. The reflection captures the goal, run status, completed/failed/blocked task counts, involved capabilities, M5 review findings, a short evidence-based lesson and bounded next-step suggestions. Records are idempotent by run ID and capped locally. M2 searches relevant reflections and adds them as historical planning context on future turns. They are separate from explicitly saved personal memories and never launch code changes, reminders or external actions. The **Agents** dashboard displays these reflections for review.
+M6 creates one reflection per finalized agent run. The reflection captures the goal, run status, completed/failed/blocked task counts, involved capabilities, a bounded digest of each task's instruction/summary/findings/error, M5 review findings, a short evidence-based lesson and bounded next-step suggestions. Records are idempotent by run ID and capped locally. M2 searches relevant reflections by run goal, capability and task failure details, then adds matches as historical planning context on future turns. They are separate from explicitly saved personal memories and never launch code changes, reminders or external actions. The **Agents** dashboard displays these reflections for review.
 
 ## Layer 4 code knowledge graph
 
