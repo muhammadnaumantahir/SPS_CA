@@ -234,6 +234,7 @@ def test_m6_reflections_are_exposed_in_agents_api_and_dashboard():
     assert "const reflections=data.reflections||[]" in js
     assert "data.reflection_error" in js
     assert "the reflection file was not reset" in js
+    assert "data.startup_reflection_errors||[]" in js
     assert "M6 reflections will appear" in js
 
 def test_startup_recovery_records_m6_reflections_for_interrupted_runs():
