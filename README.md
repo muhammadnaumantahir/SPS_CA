@@ -225,7 +225,19 @@ python scripts/download_voice_model.py --model base
 
 The model is stored under `models/voice/faster-whisper-base` and is excluded from Git. `tiny`, `base` and `small` are supported by the setup script. To point Mia at a different already-downloaded CTranslate2 model directory, set `MIA_WHISPER_MODEL_PATH` before starting the server. The browser requires microphone permission; recordings are capped at 60 seconds in the UI and 16 MB at the server boundary, and temporary audio files are deleted after transcription.
 
-**Voice boundary:** Local offline mode covers speech-to-text only. The optional **Speak replies** control still uses the browser's SpeechSynthesis API and is not guaranteed to be offline. Browser SpeechRecognition remains an optional fallback, not the local transcription path.
+## Local system speech output
+
+The **Speak replies** control supports both browser speech and an optional local system-voice backend. The local backend uses voices already installed in Windows SAPI5, macOS NSSpeechSynthesizer or Linux eSpeak through `pyttsx3`; it generates a WAV on the Mia server and returns it to the browser. It does not download speech models or contact a hosted TTS service.
+
+Optional setup:
+
+```bash
+pip install -r requirements-tts.txt
+```
+
+Choose **Local system voice** in Chat's speech-output selector. Mia matches the requested language against installed voice metadata and reports clearly when an English or Urdu voice is not installed. To add Urdu output, install an Urdu speech voice in the operating system first. Output quality, supported languages and playback behavior depend on the host's speech engine. The current upstream pyttsx3 release metadata lists Python classifiers through 3.13; Python 3.14 installation/driver compatibility has not been verified, so use a compatible Python environment if the optional package fails to install.
+
+**Voice boundary:** Offline input uses the optional faster-whisper model; offline output uses installed OS voices, not a bundled neural voice. Browser SpeechRecognition and browser SpeechSynthesis remain available as fallbacks. Wake-word detection and interruption handling are not yet implemented.
 
 ## Local reminders
 
