@@ -182,15 +182,19 @@ The conversational SPS service now coordinates six specialist roles through one 
 | Agent | Ownership |
 |---|---|
 | M1 Coordinator | Accepts the objective and scopes it against Software DNA |
-| M2 Memory & Context | Gathers active history, recalled conversations, Knowledge and Experience |
+| M2 Memory & Context | Gathers active history, recalled conversations, Knowledge, Experience and relevant prior M6 reflections |
 | M3 Planner | Uses the replaceable Brain task planner to decompose requests into ordered, dependency-aware tasks |
 | M4 Builder & Executor | Executes validated tasks sequentially through registered capabilities, persists each subtask's lifecycle and passes completed dependency results forward |
 | M5 Reviewer & Verifier | Reviews task outcomes, rejects empty results and runs a Python AST syntax preflight on changed Python source |
-| M6 Learning & Reflection | Records the outcome after the other stages reach a terminal state |
+| M6 Learning & Reflection | Stores a structured, idempotent lesson from the finalized agent run |
 
-The board persists task owner, dependencies, lifecycle status, timestamps, output/error summaries and a run status. An upstream failure blocks dependent work; M6 remains available for post-run reflection. The web UI exposes the latest and recent runs under **Agents**, backed by `GET /api/agents`. Runtime task data is local and excluded from Git.
+The board persists task owner, dependencies, lifecycle status, timestamps, output/error summaries and a run status. An upstream failure blocks dependent work; M6 remains available for post-run reflection. M6 writes a bounded reflection record with task counts, failure evidence and suggested next actions to `runtime/m6_reflections.json`; M2 retrieves relevant older lessons in later planning. Reflections are engineering outcomes, not personal memories, and do not trigger automatic actions. The web UI exposes the latest/recent runs and reflections under **Agents**, backed by `GET /api/agents`. Runtime task/reflection data is local and excluded from Git.
 
 M1–M6 are coordinated in-process around the existing Brain and SPS capability pipeline. M3 creates a dependency-validated multi-task plan and permits one correction retry when the model returns malformed or policy-invalid JSON; the validator is rerun unchanged and a second invalid response fails safely. M4 passes completed dependency outputs to later tasks and blocks tasks whose prerequisites failed. Failed compound edits return the original working source. M5 performs a Python AST syntax preflight when changed Python source is returned, but does not run external project tests. M4 task records are stored inside the persistent agent run and exposed in the Agents dashboard; startup recovery marks interrupted subtasks failed/blocked rather than replaying an uncertain capability call. The roles are not yet six independently hosted model processes; parallel delegation, safe checkpoint-based resume and broader independent agent reasoning remain future work.
+
+## M6 learning reflections
+
+M6 creates one reflection per finalized agent run. The reflection captures the goal, run status, completed/failed/blocked task counts, involved capabilities, M5 review findings, a short evidence-based lesson and bounded next-step suggestions. Records are idempotent by run ID and capped locally. M2 searches relevant reflections and adds them as historical planning context on future turns. They are separate from explicitly saved personal memories and never launch code changes, reminders or external actions. The **Agents** dashboard displays these reflections for review.
 
 ## Layer 4 code knowledge graph
 
