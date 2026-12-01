@@ -100,6 +100,8 @@ try {
             data = json.loads(output) if output else []
         except json.JSONDecodeError as exc:
             raise LocalSystemTTSError("Windows System.Speech returned invalid voice metadata.") from exc
+        if data is None:
+            data = []
         if isinstance(data, dict):
             data = [data]
         if not isinstance(data, list):
