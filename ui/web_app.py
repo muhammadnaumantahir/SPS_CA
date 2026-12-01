@@ -1,6 +1,8 @@
 """SPS-CA web application API and static presentation server."""
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 import subprocess
@@ -19,6 +21,7 @@ if str(ROOT) not in sys.path:
 from brain import Brain
 from brain.agent_team import MiaAgentTeam
 from brain.reflection_store import M6ReflectionStore, ReflectionStoreError
+from voice.local_transcriber import LocalWhisperTranscriber, VoiceTranscriptionError
 from memory.personal_memory import PersonalMemoryStore
 from automation.reminder_store import ReminderError, ReminderStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
@@ -40,6 +43,7 @@ EVALUATION_LOG_DIR = ROOT / "runtime" / "evaluation_runs"
 sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 m6_reflections = M6ReflectionStore(ROOT / "runtime" / "m6_reflections.json")
+local_voice = LocalWhisperTranscriber(ROOT / "models" / "voice" / "faster-whisper-base")
 agent_recovery = agent_team.recover_interrupted_runs()
 agent_recovery_reflection_errors: list[str] = []
 for recovered_run_id in agent_recovery.get("recovered_run_ids", []):
