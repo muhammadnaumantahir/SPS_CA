@@ -434,3 +434,30 @@ def test_service_rebuilds_corrupt_long_term_summary_from_experience(tmp_path: Pa
     assert backup_path.read_text(encoding="utf-8") == corrupt_content
     assert service.long_term.context()["total_tasks"] == 0
 
+def test_corrupt_m6_reflection_store_does_not_block_chat_or_get_overwritten(tmp_path: Path):
+    experience_path = tmp_path / "experience.json"
+    experience_path.write_text(json.dumps({"tasks": [], "metrics": {}}), encoding="utf-8")
+    reflection_path = tmp_path / "m6_reflections.json"
+    corrupt_content = "{not valid reflection json"
+    reflection_path.write_text(corrupt_content, encoding="utf-8")
+    provider = FakeProvider({"response": "I can still answer without prior reflection context."})
+    service = SpsAssistantService(
+        registry_path="capabilities/registry.json",
+        experience_path=str(experience_path),
+        provider=provider,
+        model="test-model",
+    )
+
+    turn = service.run_turn(
+        request="Hello Mia, can you still help me?",
+        code="",
+        language="unknown",
+        filename="main.py",
+    )
+
+    assert turn.success is True
+    assert "I can still answer" in turn.assistant_message
+    assert turn.learning_context["recent_m6_reflections"] == []
+    assert "invalid JSON" in turn.learning_context["m6_reflection_error"]
+    assert reflection_path.read_text(encoding="utf-8") == corrupt_content
+
