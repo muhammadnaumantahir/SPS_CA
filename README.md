@@ -212,6 +212,21 @@ AI-designed capabilities are passed through the controlled Layer-8 promotion pat
 
 **Validation limit:** the temporary project copy protects the active checkout from ordinary test writes, but it is not an OS-level sandbox. It does not fully isolate network access, absolute-path access or every possible Python execution primitive. Do not treat generated-capability execution as safe against hostile code; true OS-level isolation remains open work.
 
+## Offline local voice input
+
+Mia Chat includes an optional local speech-to-text mode backed by faster-whisper. It records audio with the browser's `MediaRecorder`, sends the recording to the local Mia server, and transcribes it with a CPU `int8` model from disk. English and Urdu are supported, with automatic language detection available. Runtime model downloads are disabled: if the model is missing or incomplete, Mia reports the setup requirement and does not contact Hugging Face.
+
+One-time setup while online:
+
+```bash
+pip install -r requirements-voice.txt
+python scripts/download_voice_model.py --model base
+```
+
+The model is stored under `models/voice/faster-whisper-base` and is excluded from Git. `tiny`, `base` and `small` are supported by the setup script. To point Mia at a different already-downloaded CTranslate2 model directory, set `MIA_WHISPER_MODEL_PATH` before starting the server. The browser requires microphone permission; recordings are capped at 60 seconds in the UI and 16 MB at the server boundary, and temporary audio files are deleted after transcription.
+
+**Voice boundary:** Local offline mode covers speech-to-text only. The optional **Speak replies** control still uses the browser's SpeechSynthesis API and is not guaranteed to be offline. Browser SpeechRecognition remains an optional fallback, not the local transcription path.
+
 ## Local reminders
 
 Mia includes a local reminder queue stored at `runtime/reminders.json`. Reminders have timezone-aware due times, can be completed or deleted, and are claimed only once for browser notification delivery. The **Reminders** view uses the browser's local timezone and can request notification permission. The dashboard polls for due reminders while it is open; reminders remain stored if the browser is closed, but background notifications are not delivered until the dashboard is open again.
