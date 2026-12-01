@@ -187,7 +187,7 @@ Contract:
         metadata = dict(files.metadata)
         capability_match = re.fullmatch(r"CAP-(\d+)", str(plan.capability_id))
         if capability_match is None or int(capability_match.group(1)) < FIRST_GENERATED_NUMBER:
-            raise ValueError("Generated capability IDs must use the CAP-011+ namespace.")
+            raise ValueError("Generated capability IDs must use the CAP-010+ namespace.")
         if metadata.get("id") != plan.capability_id or metadata.get("entry_point") != plan.entry_point:
             raise ValueError("Candidate metadata identity and entry point must match its Layer-8 plan.")
         if not metadata.get("generated"):
