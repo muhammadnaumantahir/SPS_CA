@@ -118,3 +118,24 @@ def test_experience_save_uses_atomic_temporary_replacement(tmp_path):
     assert not path.with_suffix(path.suffix + ".tmp").exists()
     assert len(ExperienceLog.load_from_json(path).tasks) == 1
 
+def test_experience_history_rejects_invalid_task_record_structure(tmp_path):
+    path = tmp_path / "experience_log.json"
+    original = json.dumps({"tasks": ["not-a-task-record"], "metrics": {}})
+    path.write_text(original, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsupported structure"):
+        ExperienceLog.load_from_json(path)
+
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_experience_history_rejects_invalid_metrics_structure(tmp_path):
+    path = tmp_path / "experience_log.json"
+    original = json.dumps({"tasks": [], "metrics": []})
+    path.write_text(original, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsupported structure"):
+        ExperienceLog.load_from_json(path)
+
+    assert path.read_text(encoding="utf-8") == original
+
