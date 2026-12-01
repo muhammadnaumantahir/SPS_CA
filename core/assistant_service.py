@@ -265,7 +265,11 @@ class SpsAssistantService:
                     long_term_backup_path = str(backup_path)
                 long_term_context = self.long_term.rebuild(self.experience)
                 long_term_rebuilt_from_experience = True
-            recent_reflections = self.reflection_store.search(request, limit=4)
+            try:
+                recent_reflections = self.reflection_store.search(request, limit=4)
+            except Exception as reflection_search_error:
+                recent_reflections = []
+                m6_reflection_error = str(reflection_search_error)
             learning_context = {
                 "failure_patterns": failure_patterns,
                 "reusable_capabilities": reusable,
