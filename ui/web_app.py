@@ -224,7 +224,8 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, status: int, payload: Any, content_type: str = "application/json") -> None:
         body = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode() if content_type == "application/json" else str(payload).encode()
         self.send_response(status)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+        response_type = content_type if content_type.startswith("audio/") else f"{content_type}; charset=utf-8"
+        self.send_header("Content-Type", response_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
