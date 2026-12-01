@@ -176,7 +176,11 @@ class SpsAssistantService:
         agent_run_id = agent_run["run_id"]
         active_agent = "M1"
 
+        m6_reflection: dict[str, Any] = {}
+        m6_reflection_error: Optional[str] = None
+
         def finish_agent_run(summary: str) -> dict[str, Any]:
+            nonlocal m6_reflection, m6_reflection_error
             current_run = self.agent_team.get_run(agent_run_id) or agent_run
             finalizer = next(item for item in current_run["agents"] if item["id"] == "M6")
             if finalizer["status"] == "pending":
@@ -186,7 +190,12 @@ class SpsAssistantService:
             if finalizer["status"] == "running":
                 self.agent_team.complete_agent(agent_run_id, "M6", summary)
             self.agent_team.finish_run(agent_run_id)
-            return self.agent_team.get_run(agent_run_id) or current_run
+            final_run = self.agent_team.get_run(agent_run_id) or current_run
+            try:
+                m6_reflection = self.reflection_store.record(final_run)
+            except Exception as reflection_error:  # noqa: BLE001
+                m6_reflection_error = str(reflection_error)
+            return final_run
 
         def fail_active_agent(error: str) -> None:
             current_run = self.agent_team.get_run(agent_run_id)
