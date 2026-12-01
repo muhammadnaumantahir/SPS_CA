@@ -78,6 +78,9 @@ def test_general_conversation_uses_brain_without_selecting_a_code_capability(tmp
     assert turn.agent_run["status"] == "completed"
     assert [agent["status"] for agent in turn.agent_run["agents"]] == ["completed"] * 6
     assert turn.conversation[-1]["role"] == "assistant"
+    assert turn.learning_context["m6_reflection"]["run_id"] == turn.agent_run["run_id"]
+    assert "general assistant conversation" in turn.learning_context["m6_reflection"]["lesson"]
+    assert len(service.reflection_store.list()) == 1
 
 
 def test_general_conversation_router_does_not_capture_coding_requests():
