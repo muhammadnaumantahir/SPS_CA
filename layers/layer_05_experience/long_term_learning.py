@@ -163,4 +163,4 @@ class LongTermLearningStore:
         }
 
 
-__all__ = ["DEFAULT_LONG_TERM_PATH", "LongTermLearningStore"]
+__all__ = ["DEFAULT_LONG_TERM_PATH", "LongTermLearningStore", "LongTermLearningStoreError"]
