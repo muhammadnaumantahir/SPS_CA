@@ -254,15 +254,18 @@ class SpsAssistantService:
             failure_patterns = self.meta_learning.analyze_failure_patterns(self.experience)
             recent_failure_capabilities = [task.selected_capability for task in recent_tasks if task.is_failure and task.selected_capability]
             long_term_context = self.long_term.context()
+            recent_reflections = self.reflection_store.search(request, limit=4)
             learning_context = {
                 "failure_patterns": failure_patterns,
                 "reusable_capabilities": reusable,
                 "recent_failed_capabilities": recent_failure_capabilities,
                 "experience_count": len(self.experience.tasks),
                 "long_term_learning": long_term_context,
+                "recent_m6_reflections": recent_reflections,
                 "code_knowledge_graph": code_graph_context,
             }
             recent_experience = [task.to_dict() for task in recent_tasks]
+            recent_experience.extend({"type": "m6_reflection", **item} for item in recent_reflections)
             trace("Layer 5–6 · Experience + Meta-Learning", "Review prior outcomes", "Past outcomes and persistent summaries guide future routing.", "Experience log plus failure-pattern and long-term evidence summaries.", experience_count=len(recent_tasks), reusable_capabilities=reusable, long_term_tasks=long_term_context.get("total_tasks", 0))
 
             personal_memory_context = self.personal_memory_store.search(request, limit=6) if self.personal_memory_store is not None else []
