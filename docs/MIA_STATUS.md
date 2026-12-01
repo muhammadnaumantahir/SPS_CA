@@ -2,7 +2,7 @@
 
 **Repository:** `muhammadnaumantahir/SPS_CA`  
 **Required branch:** `main`  
-**Updated:** 2026-11-30
+**Updated:** 2026-12-01
 
 Mia is the personal-assistant product built on the existing ten-layer Self-Programming Software (SPS) architecture. This status tracks implementation separately from runtime verification. A feature is not considered runtime-verified merely because its source and tests have been committed.
 
@@ -22,7 +22,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
-| Layer 8 AI capability promotion | Candidate identity, ID collision, intent policy, language metadata and AST contracts are checked before writes; tests run in a disposable copy with minimal environment and timeout; DNA/Governance gate canonical Layer-9 admission; base direct registration fails closed | Promotion, rollback, safety, policy, and copy-boundary tests added; execution pending; temporary-copy runner is recorded as controlled execution, not OS-level isolation |
+| Layer 8 AI capability promotion | Candidate identity, ID collision, intent policy, language metadata and AST contracts are checked before writes; tests run in a disposable copy with minimal environment, plugin autoload disabled and timeout; DNA/Governance gate canonical Layer-9 admission; base direct registration fails closed | Promotion, rollback, safety, policy, and copy-boundary tests added; execution pending; temporary-copy runner is recorded as controlled execution, not OS-level isolation |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
 | Local reminders | Timezone-aware reminder store, explicit chat scheduling, complete/delete controls and one-time browser notifications while dashboard is open | Reminder storage/parser and API/UI contract tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
