@@ -14,17 +14,17 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Replaceable Brain / Ollama | Provider-neutral Brain and local Ollama default retained | Runtime model availability not checked in this session |
 | General assistant conversation | Non-code messages use a dedicated Brain response path with conversation, knowledge, experience and memory context; still recorded by M1–M6 | General conversation routing tests added; runtime model availability pending |
 | Explicit remember from chat | Clear remember/save phrasing creates user-approved memories; ordinary messages and reminders are not auto-saved; obvious credentials are rejected | Memory-store and assistant integration tests added; execution pending |
-| Persistent chat sessions | JSON-backed session store | Runtime verification pending |
+| Persistent chat sessions | JSON-backed atomic session writes, thread-safe read-modify-write operations and fail-closed corruption handling | Session persistence, corruption-preservation and concurrent-create tests added; execution pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
-| Explicit personal memory | Save, list, search, deduplicate and delete user-approved records | Focused tests added; execution pending |
-| M1–M6 orchestration | Persistent role lifecycle, dependency gates, failure/block states, M6 finalization and startup recovery for interrupted runs | Lifecycle, recovery and service integration tests added; execution pending |
+| Explicit personal memory | Save, list, search, deduplicate and delete user-approved records; malformed JSON is preserved and reported rather than overwritten | Focused persistence and corruption-preservation tests added; execution pending |
+| M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization and startup recovery; malformed run history is never silently reset | Lifecycle, recovery, ordering and corruption-preservation tests added; execution pending |
 | M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies and capability intent permissions; generated capabilities require explicit allow-intent metadata | Planner and registry-migration tests added; execution pending |
 | M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
 | Layer 4 code graph | Incremental local index for Python, JavaScript, TypeScript, Java, Go and C#; file/symbol/import/call edges | Graph tests added; execution pending |
 | Layer 8 AI capability promotion | Candidate identity, ID collision, intent policy, language metadata and AST contracts are checked before writes; tests run in a disposable copy with minimal environment, plugin autoload disabled and timeout; DNA/Governance gate canonical Layer-9 admission; base direct registration fails closed | Promotion, rollback, safety, policy, and copy-boundary tests added; execution pending; temporary-copy runner is recorded as controlled execution, not OS-level isolation |
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
-| Local reminders | Timezone-aware reminder store, explicit chat scheduling, complete/delete controls and one-time browser notifications while dashboard is open | Reminder storage/parser and API/UI contract tests added; execution/browser check pending |
+| Local reminders | Timezone-aware atomic reminder store, explicit chat scheduling, complete/delete controls and acknowledged/retryable browser notifications; malformed JSON is preserved | Reminder storage/parser, retry, DST and corruption-preservation tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
 | Agent dashboard | Recent M1–M6 runs plus the persistent M4 task breakdown and dependency states; interrupted runs are recovered at server startup | Browser/API contract tests added; browser check pending |
 | Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
@@ -61,7 +61,7 @@ These areas must remain open until their implementation and evidence are availab
 
 - Preserve all ten SPS layers and keep the Brain separate from capabilities.
 - Local Ollama remains the default model route; paid APIs are not required for the core path.
-- Runtime sessions, agent runs, personal memories and the source graph are stored under `runtime/` and excluded from Git.
+- Runtime sessions, agent runs, personal memories, reminders and the source graph are stored under `runtime/` and excluded from Git. JSON stores use atomic replacement and fail closed on malformed records rather than silently replacing user data with an empty store.
 - Personal facts are only persisted through explicit memory-save operations; old conversation excerpts are a separate recall source.
 - Code-graph indexing reads source metadata and does not execute indexed files.
 - Layer 8 candidate tests run in a disposable copy of the project with a 120-second timeout; this protects the active checkout from ordinary test writes but is not an OS-level network/filesystem sandbox. True isolation remains an open requirement before broad autonomous self-modification.
