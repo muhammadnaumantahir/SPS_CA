@@ -103,3 +103,8 @@ def test_local_system_tts_rejects_empty_and_oversized_text():
         tts.synthesize(" ")
     with pytest.raises(LocalSystemTTSError, match="4000 characters"):
         tts.synthesize("x" * 4001)
+
+def test_system_voice_locale_parser_handles_literal_sapi_prefix():
+    voice = FakeVoice("voice-ur", "Urdu Desktop", [r"\x05ur-PK"])
+    assert LocalSystemTTS._voice_languages(voice) == {"ur"}
+
