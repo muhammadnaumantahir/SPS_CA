@@ -17,7 +17,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Persistent chat sessions | JSON-backed atomic session writes, thread-safe read-modify-write operations and fail-closed corruption handling | Session persistence, corruption-preservation and concurrent-create tests added; execution pending |
 | Cross-session recall | Bounded local lexical search of previous saved conversations | Focused tests added; execution pending |
 | Explicit personal memory | Save, list, search, deduplicate and delete user-approved records; malformed JSON is preserved and reported rather than overwritten | Focused persistence and corruption-preservation tests added; execution pending |
-| M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization and startup recovery; malformed run history is never silently reset | Lifecycle, recovery, ordering and corruption-preservation tests added; execution pending |
+| M1–M6 orchestration | Persistent role lifecycle, dependency gates, per-task ledger, failure/block states, M6 finalization/restart recovery and structured M6 reflections; M2 retrieves relevant prior lessons | Lifecycle, recovery, reflection-store and service integration tests added; execution pending |
 | M3 task planning | Dependency-aware plans (max 12 tasks) validate IDs, instructions, dependencies, capability intent/language policy and allow one correction retry after an invalid model plan | Planner retry, policy and registry-migration tests added; execution pending |
 | M4 task execution | Ordered capability delegation with persistent per-task owner/status/dependency/timestamps/summaries/findings; dependent work is blocked on failure and failed compound edits roll back to the original source | Agent-team ledger, service integration and restart-recovery tests added; execution pending |
 | M5 result review | Reviews task outcomes, checks changed Python with `ast.parse`, rejects empty/invalid output, and reports external project tests as not run | Syntax-review and rollback tests added; execution pending |
@@ -26,7 +26,7 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Browser voice | Browser speech recognition and synthesis with English/Urdu locale selection | Browser support and microphone permission required; manual check pending |
 | Local reminders | Timezone-aware atomic reminder store, explicit chat scheduling, complete/delete controls and acknowledged/retryable browser notifications; malformed JSON is preserved | Reminder storage/parser, retry, DST and corruption-preservation tests added; execution/browser check pending |
 | Failed-turn chat persistence | Failed/rejected responses are stored with assistant explanation and review metadata; HTTP 422 is rendered as a chat result | API and UI contract tests added; execution pending |
-| Agent dashboard | Recent M1–M6 runs plus the persistent M4 task breakdown and dependency states; interrupted runs are recovered at server startup | Browser/API contract tests added; browser check pending |
+| Agent dashboard | Recent M1–M6 runs, persistent M4 task breakdown and M6 lesson/next-action reflections; interrupted runs are recovered at server startup | Browser/API contract tests added; browser check pending |
 | Code knowledge dashboard | Query indexed files/symbols and refresh graph | Browser/API check pending |
 | Saved Memory dashboard | Save, search, inspect and delete personal memories | Browser/API check pending |
 
@@ -35,11 +35,11 @@ Mia is the personal-assistant product built on the existing ten-layer Self-Progr
 | Agent | Responsibility | Current boundary |
 |---|---|---|
 | M1 Coordinator | Accepts the objective and checks Software DNA | In-process lifecycle role |
-| M2 Memory & Context | Combines chat recall, saved memories, Layer 4 graph results and experience | Local bounded retrieval |
+| M2 Memory & Context | Combines chat recall, saved memories, Layer 4 graph results, Experience and relevant M6 reflections | Local bounded retrieval |
 | M3 Planner | Produces a validated ordered task/dependency graph | Uses the replaceable local/remote provider configured for Brain |
 | M4 Builder & Executor | Invokes registered capabilities and forwards dependency outputs | Sequential capability execution through SPS |
 | M5 Reviewer & Verifier | Reviews task status and checks changed Python source syntax | No project-wide test suite is run by chat |
-| M6 Learning & Reflection | Stores the run outcome after all other roles are terminal | Local JSON persistence |
+| M6 Learning & Reflection | Stores idempotent structured lessons, task counts, failure evidence and suggested next actions after run finalization | Local JSON persistence; reflections remain separate from personal memory and never trigger automatic actions |
 
 This is a coordinated in-process agent team. It is not yet six independently hosted model processes or a parallel distributed worker cluster.
 
@@ -73,7 +73,7 @@ These areas must remain open until their implementation and evidence are availab
 Run these focused checks first:
 
 ```bash
-pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py
+pytest -q brain/tests/test_agent_team.py brain/tests/test_task_planner.py brain/tests/test_reflection_store.py
 pytest -q automation/tests/test_reminder_store.py
 pytest -q layers/layer_08_evolution/tests/test_evolution_engine.py layers/layer_08_evolution/tests/test_controlled_evolution.py layers/capability_registry/tests/test_registry_manager.py brain/tests/test_ai_evolution.py
 pytest -q layers/layer_04_knowledge/tests/test_code_graph.py memory/tests/test_personal_memory.py
@@ -92,6 +92,6 @@ Start the web app with:
 python -m ui.web_app
 ```
 
-Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board matches the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
+Open the local Mia dashboard and manually verify Chat (including a compound analyze-then-fix request), Voice, Agents (confirm the task board and M6 reflections match the latest run), Code Knowledge, Saved Memory, Reminders (including a browser notification and retry), Architecture, Capabilities and Evolution. Confirm microphone permissions and test both English and Urdu recognition with the browser being used.
 
 **Current evidence:** source and test changes have been pushed to `main`; the focused tests and full suite have not been executed in this development session.
