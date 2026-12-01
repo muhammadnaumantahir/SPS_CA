@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from models.base import LLMResponse
@@ -9,6 +10,7 @@ from capabilities.base import CapabilityResult
 import core.assistant_service as assistant_service_module
 from memory.personal_memory import PersonalMemoryStore
 from automation.reminder_store import ReminderStore
+from layers.layer_05_experience import ExperienceLog
 
 
 class FakeProvider:
@@ -460,4 +462,40 @@ def test_corrupt_m6_reflection_store_does_not_block_chat_or_get_overwritten(tmp_
     assert turn.learning_context["recent_m6_reflections"] == []
     assert "invalid JSON" in turn.learning_context["m6_reflection_error"]
     assert reflection_path.read_text(encoding="utf-8") == corrupt_content
+
+def test_concurrent_service_instances_append_experience_without_lost_updates(tmp_path: Path):
+    experience_path = tmp_path / "experience_log.json"
+    services = [
+        SpsAssistantService(
+            registry_path="capabilities/registry.json",
+            experience_path=str(experience_path),
+            provider=FakeProvider({"response": "ok"}),
+            model="test-model",
+        )
+        for _ in range(2)
+    ]
+
+    def append(index: int) -> None:
+        service = services[index % len(services)]
+        service._record_experience(
+            request=f"Concurrent request {index}",
+            language="python",
+            selected_capability="CAP-003",
+            success=True,
+            outcome=f"Recorded result {index}",
+            elapsed=0.01,
+        )
+
+    total = 48
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        list(executor.map(append, range(total)))
+
+    log = ExperienceLog.load_from_json(experience_path)
+    identifiers = [task.id for task in log.tasks]
+    requests = [task.user_request for task in log.tasks]
+
+    assert len(log.tasks) == total
+    assert len(set(identifiers)) == total
+    assert set(requests) == {f"Concurrent request {index}" for index in range(total)}
+    assert services[0].long_term.context()["total_tasks"] == total
 
