@@ -56,12 +56,20 @@ class ReminderStore:
         return name
 
     def _load(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return {"schema_version": self.SCHEMA_VERSION, "reminders": []}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return {"schema_version": self.SCHEMA_VERSION, "reminders": []}
+        except json.JSONDecodeError as exc:
+            raise ReminderError(
+                f"Reminder store contains invalid JSON and was left untouched: {self.path}"
+            ) from exc
+        except OSError as exc:
+            raise ReminderError(f"Could not read reminder store: {exc}") from exc
         if not isinstance(data, dict) or not isinstance(data.get("reminders"), list):
-            return {"schema_version": self.SCHEMA_VERSION, "reminders": []}
+            raise ReminderError(
+                f"Reminder store has an unsupported structure and was left untouched: {self.path}"
+            )
         return data
 
     def _save(self, data: dict[str, Any]) -> None:
