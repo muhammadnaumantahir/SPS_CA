@@ -302,3 +302,10 @@ def test_local_system_tts_is_optional_and_returns_audio_wav():
     assert "pyttsx3>=2.99" in optional
     assert "requirements-tts.txt" not in Path("requirements.txt").read_text(encoding="utf-8")
 
+def test_web_voice_service_honors_local_model_environment_override():
+    source = Path("ui/web_app.py").read_text(encoding="utf-8")
+    transcriber = Path("voice/local_transcriber.py").read_text(encoding="utf-8")
+
+    assert "local_voice = LocalWhisperTranscriber()" in source
+    assert 'os.environ.get("MIA_WHISPER_MODEL_PATH")' in transcriber
+
