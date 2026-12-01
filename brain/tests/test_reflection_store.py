@@ -53,6 +53,8 @@ def test_m6_records_task_outcomes_as_bounded_idempotent_reflections(tmp_path):
 
     assert first["run_id"] == "run-001"
     assert first["task_counts"] == {"total": 3, "completed": 1, "failed": 1, "blocked": 1}
+    assert first["task_outcomes"][0]["summary"] == "Found a missing boundary check"
+    assert first["task_outcomes"][1]["error"] == "Unsupported syntax"
     assert "failed tasks" in first["lesson"]
     assert any("M5 verification" in action for action in first["next_actions"])
     assert second["id"] == first["id"]
@@ -125,3 +127,28 @@ def test_corrupt_m6_reflection_store_is_preserved_and_rejected(tmp_path):
         store.record({"run_id": "run-1", "goal": "Do not overwrite history"})
 
     assert path.read_text(encoding="utf-8") == original
+  
+def test_m6_search_matches_task_failure_evidence_not_only_run_title(tmp_path):
+    store = M6ReflectionStore(tmp_path / "m6_reflections.json")
+    store.record({
+        "run_id": "database-run",
+        "goal": "Investigate a deployment issue",
+        "status": "completed_with_findings",
+        "tasks": [{
+            "task_id": "task_009",
+            "capability_id": "CAP-005",
+            "instruction": "Check database connectivity.",
+            "status": "failed",
+            "summary": "Connection attempt did not complete.",
+            "error": "Database connection timed out during authentication.",
+            "depends_on": [],
+        }],
+        "agents": [],
+    })
+
+    matches = store.search("database authentication timed out", limit=3)
+
+    assert matches
+    assert matches[0]["run_id"] == "database-run"
+    assert matches[0]["task_outcomes"][0]["error"].startswith("Database connection timed out")
+
