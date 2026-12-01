@@ -1,3 +1,5 @@
+import pytest
+
 from ui.session_store import SessionStore
 
 
@@ -11,12 +13,16 @@ def test_session_create_save_reload(tmp_path):
     assert store.list()[0]["id"] == created["id"]
 
 
-def test_corrupt_store_recovers(tmp_path):
+def test_corrupt_store_is_preserved_and_rejected(tmp_path):
     path = tmp_path / "sessions.json"
-    path.write_text("not-json", encoding="utf-8")
+    original = "not-json"
+    path.write_text(original, encoding="utf-8")
     store = SessionStore(path)
-    assert store.list() == []
-    assert store.create()["id"]
+
+    with pytest.raises(ValueError, match="invalid JSON"):
+        store.list()
+
+    assert path.read_text(encoding="utf-8") == original
 
 
 def test_delete_removes_only_requested_chat(tmp_path):
