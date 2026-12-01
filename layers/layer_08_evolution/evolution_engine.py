@@ -413,7 +413,7 @@ def {names[2]}():
         if not source_tests.is_file():
             raise EvolutionError(f"No generated tests found for {capability_id}: {source_tests}")
 
-        ignore = shutil.ignore_patterns(
+        pattern_ignore = shutil.ignore_patterns(
             ".git", ".venv", "venv", "env", "node_modules", "__pycache__",
             ".pytest_cache", ".mypy_cache", ".ruff_cache", ".coverage",
             "runtime", "data", "dist", "build",
@@ -421,10 +421,19 @@ def {names[2]}():
             "*.pem", "*.key", "*.p12", "*.pfx",
             "credentials.json", "secrets.json", "service-account*.json",
         )
+
+        def ignore_validation_entries(directory: str, names: list[str]) -> set[str]:
+            ignored = set(pattern_ignore(directory, names))
+            ignored.update(
+                name for name in names
+                if (Path(directory) / name).is_symlink()
+            )
+            return ignored
+
         try:
             with tempfile.TemporaryDirectory(prefix="mia-layer8-validation-") as temporary:
                 sandbox_root = Path(temporary) / "project"
-                shutil.copytree(source_root, sandbox_root, ignore=ignore, symlinks=True)
+                shutil.copytree(source_root, sandbox_root, ignore=ignore_validation_entries, symlinks=True)
                 candidate_module = sandbox_root / relative_module
                 candidate_tests = candidate_module / "tests.py"
                 if not candidate_tests.is_file():
