@@ -227,8 +227,12 @@ def test_m6_reflections_are_exposed_in_agents_api_and_dashboard():
 
     assert "from brain.reflection_store import M6ReflectionStore" in source
     assert 'reflection_store=m6_reflections' in source
-    assert '"reflections": m6_reflections.list(limit=12)' in source
+    assert '"reflections": reflections' in source
+    assert '"reflection_error": reflection_error' in source
+    assert "except ReflectionStoreError as exc" in source
     assert 'id="agentReflections"' in html
     assert "const reflections=data.reflections||[]" in js
+    assert "data.reflection_error" in js
+    assert "the reflection file was not reset" in js
     assert "M6 reflections will appear" in js
 
