@@ -164,6 +164,11 @@ class SpsAssistantService:
         local_timezone: str = "UTC",
     ) -> AssistantTurn:
         start = perf_counter()
+        # Service instances are request-scoped in the web server; refresh the
+        # authoritative append-only log before computing reuse and M2 context.
+        with ExperienceLog.path_lock(self.experience_path):
+            self.experience = ExperienceLog.load_from_json(self.experience_path)
+            self.optimization_cycles = OptimizationCycleService(experience=self.experience)
         original = code
         history = list(conversation or [])[-12:]
         base = self._base_layers()
@@ -771,10 +776,16 @@ class SpsAssistantService:
             return AssistantTurn(original_code=original, output_code=original, layers=self._failed_layers(base, blocked_layer=blocked_layer), brain={"provider": self.brain.provider_name, "model": self.brain.model}, conversation=[*history, {"role": "user", "content": request}, {"role": "assistant", "content": message}], trace={"status": "failed", "events": trace_events}, agent_run=agent_run, success=False, error=str(exc), assistant_message=message, elapsed_ms=(perf_counter() - start) * 1000.0)
 
     def _record_experience(self, *, request: str, language: str, selected_capability: str, success: bool, outcome: str, elapsed: float, failure_category: Optional[str] = None) -> None:
-        next_id = f"chat_{len(self.experience.tasks) + 1:05d}"
-        self.experience.add_task(Task(id=next_id, user_request=request, target_project="chat", target_language=language, status="success" if success else "failure", selected_capability=selected_capability, outcome=outcome, failure_category=failure_category, time_taken_seconds=elapsed))
-        self.experience.save_to_json(self.experience_path)
-        self.long_term.rebuild(self.experience)
+        # Each HTTP request gets its own service instance. Reload and append
+        # under a shared path lock so concurrent turns cannot reuse an ID or
+        # overwrite another request's Experience record.
+        with ExperienceLog.path_lock(self.experience_path):
+            self.experience = ExperienceLog.load_from_json(self.experience_path)
+            next_id = f"chat_{len(self.experience.tasks) + 1:05d}"
+            self.experience.add_task(Task(id=next_id, user_request=request, target_project="chat", target_language=language, status="success" if success else "failure", selected_capability=selected_capability, outcome=outcome, failure_category=failure_category, time_taken_seconds=elapsed))
+            self.experience.save_to_json(self.experience_path)
+            self.long_term.rebuild(self.experience)
+            self.optimization_cycles = OptimizationCycleService(experience=self.experience)
 
     @staticmethod
     def _assistant_message(intent: str, reasoning: str, results: list[dict[str, Any]], changed: bool, code: str = "", language: str = "python") -> str:
