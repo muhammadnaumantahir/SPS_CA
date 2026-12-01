@@ -72,10 +72,13 @@ class ExperienceLog:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
+            "schema_version": 1,
             "tasks": [t.to_dict() for t in self.tasks],
             "metrics": self.metrics,
         }
-        path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.replace(path)
 
     @classmethod
     def load_from_json(
@@ -84,10 +87,23 @@ class ExperienceLog:
         path = Path(path)
         if not path.exists():
             return cls()
-        data = json.loads(path.read_text(encoding="utf-8"))
-        tasks = [Task.from_dict(t) for t in data.get("tasks", [])]
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"Experience history contains invalid JSON and was left untouched: {path}"
+            ) from exc
+        except OSError as exc:
+            raise ValueError(f"Could not read Experience history: {exc}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
+            raise ValueError(
+                f"Experience history has an unsupported structure and was left untouched: {path}"
+            )
+        tasks = [Task.from_dict(item) for item in data["tasks"] if isinstance(item, dict)]
         log = cls(tasks)
-        log.metrics.update(data.get("metrics", {}))
+        metrics = data.get("metrics", {})
+        if isinstance(metrics, dict):
+            log.metrics.update(metrics)
         log._recompute_metrics()
         return log
 
@@ -96,9 +112,12 @@ class ExperienceLog:
     ) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps(self.get_failure_patterns(), indent=2) + "\n", encoding="utf-8"
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(self.get_failure_patterns(), indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
         )
+        temporary.replace(path)
 
     # -- Internal ------------------------------------------------------
 
