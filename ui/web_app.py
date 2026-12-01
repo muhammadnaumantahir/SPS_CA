@@ -22,6 +22,7 @@ from brain import Brain
 from brain.agent_team import MiaAgentTeam
 from brain.reflection_store import M6ReflectionStore, ReflectionStoreError
 from voice.local_transcriber import LocalWhisperTranscriber, VoiceTranscriptionError
+from voice.local_system_tts import LocalSystemTTS, LocalSystemTTSError
 from memory.personal_memory import PersonalMemoryStore
 from automation.reminder_store import ReminderError, ReminderStore
 from layers.layer_04_knowledge.code_graph import CodeKnowledgeGraph
@@ -44,6 +45,7 @@ sessions = SessionStore(SESSIONS_PATH)
 agent_team = MiaAgentTeam(ROOT / "runtime" / "agent_runs.json")
 m6_reflections = M6ReflectionStore(ROOT / "runtime" / "m6_reflections.json")
 local_voice = LocalWhisperTranscriber(ROOT / "models" / "voice" / "faster-whisper-base")
+local_system_tts = LocalSystemTTS()
 agent_recovery = agent_team.recover_interrupted_runs()
 agent_recovery_reflection_errors: list[str] = []
 for recovered_run_id in agent_recovery.get("recovered_run_ids", []):
