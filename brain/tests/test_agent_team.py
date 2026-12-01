@@ -291,3 +291,18 @@ def test_m3_must_finish_before_persisting_task_plan(tmp_path):
     stored = team.record_task_plan(run["run_id"], tasks)
     assert stored["tasks"][0]["status"] == "pending"
 
+def test_corrupt_agent_history_is_preserved_and_rejected(tmp_path):
+    path = tmp_path / "agent_runs.json"
+    original = "{not valid json"
+    path.write_text(original, encoding="utf-8")
+    team = MiaAgentTeam(path)
+
+    try:
+        team.create_run("Do not overwrite previous run history")
+    except AgentTeamError as exc:
+        assert "invalid JSON" in str(exc)
+    else:
+        raise AssertionError("corrupt agent history must not be treated as empty")
+
+    assert path.read_text(encoding="utf-8") == original
+
