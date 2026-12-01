@@ -320,3 +320,20 @@ def test_first_generated_capability_id_cap_010_can_be_promoted(tmp_path):
     assert result["registered"] is True
     assert CapabilityRegistryManager(str(tmp_path / "capabilities_registry.json")).get_capability("CAP-010") is not None
 
+def test_promote_candidate_rejects_canonical_seed_id_as_generated(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    plan = CapabilityPlan(
+        capability_id="CAP-010",
+        name="Duplicate Canonical Project Handler",
+        description="This identifier belongs to a canonical seed capability.",
+        entry_point="capabilities.generated.cap_010.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+    )
+    files = _candidate(plan)
+
+    with pytest.raises(ValueError, match="CAP-011"):
+        engine.promote_candidate(plan, files, project_root=str(tmp_path))
+
+    assert (tmp_path / "generated" / "cap_010").exists() is False
+
