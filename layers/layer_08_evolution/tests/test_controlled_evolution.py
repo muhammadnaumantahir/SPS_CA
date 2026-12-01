@@ -303,3 +303,20 @@ def test_generated_id_allocator_includes_canonical_registry_ids(tmp_path):
 
     assert engine.next_capability_id() == "CAP-012"
 
+def test_first_generated_capability_id_cap_010_can_be_promoted(tmp_path):
+    engine = _promotion_engine(tmp_path)
+    plan = CapabilityPlan(
+        capability_id="CAP-010",
+        name="First Generated Handler",
+        description="The first ID after the nine seed capabilities.",
+        entry_point="capabilities.generated.cap_010.capability.run",
+        supported_languages=["python"],
+        trigger_pattern="example_gap",
+    )
+
+    result = engine.promote_candidate(plan, _candidate(plan), project_root=str(tmp_path))
+
+    assert result["promoted"] is True
+    assert result["registered"] is True
+    assert CapabilityRegistryManager(str(tmp_path / "capabilities_registry.json")).get_capability("CAP-010") is not None
+
