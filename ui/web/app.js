@@ -271,9 +271,12 @@ function startVoiceInput(){
   return startLocalVoiceInput();
 }
 let activeLocalTtsAudio=null;
+let activeLocalTtsUrl=null;
+let localTtsStatus={};
 async function loadLocalVoiceStatus(){
   try{
     const status=await api('/api/voice/status');
+    localTtsStatus=status.local_tts||{};
     const inputOption=$('voiceMode')?.querySelector('option[value="local"]');
     if(inputOption){
       inputOption.textContent=status.available?'Local offline':'Local offline · setup needed';
@@ -296,6 +299,10 @@ async function speakReply(text){
         activeLocalTtsAudio.src='';
         activeLocalTtsAudio=null;
       }
+      if(activeLocalTtsUrl){
+        URL.revokeObjectURL(activeLocalTtsUrl);
+        activeLocalTtsUrl=null;
+      }
       const response=await fetch('/api/voice/synthesize',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
@@ -309,10 +316,12 @@ async function speakReply(text){
       const blob=await response.blob();
       if(!blob.size) throw new Error('Local speech synthesis returned empty audio.');
       const objectUrl=URL.createObjectURL(blob);
+      activeLocalTtsUrl=objectUrl;
       const audio=new Audio(objectUrl);
       activeLocalTtsAudio=audio;
       audio.onended=()=>{
         URL.revokeObjectURL(objectUrl);
+        if(activeLocalTtsUrl===objectUrl) activeLocalTtsUrl=null;
         if(activeLocalTtsAudio===audio) activeLocalTtsAudio=null;
       };
       audio.onerror=()=>{
@@ -321,7 +330,8 @@ async function speakReply(text){
       };
       await audio.play();
     }catch(error){
-      showDrawer('Local speech output unavailable',`<p>${esc(error.message||'Could not play local speech.')}</p><p>Install the optional requirements-tts.txt package and make sure the operating system has a voice for the selected language.</p>`);
+      const setupHint=localTtsStatus.backend==='windows-system-speech'?'Install a matching speech voice in Windows Settings.':'Install requirements-tts.txt and make sure the operating system has a matching speech voice.';
+      showDrawer('Local speech output unavailable',`<p>${esc(error.message||'Could not play local speech.')}</p><p>${esc(setupHint)}</p>`);
     }
     return;
   }
