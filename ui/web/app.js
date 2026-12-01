@@ -270,19 +270,64 @@ function startVoiceInput(){
   if(mode==='browser') return startBrowserVoiceInput();
   return startLocalVoiceInput();
 }
+let activeLocalTtsAudio=null;
 async function loadLocalVoiceStatus(){
   try{
     const status=await api('/api/voice/status');
-    const option=$('voiceMode')?.querySelector('option[value="local"]');
-    if(option){
-      option.textContent=status.available?'Local offline':'Local offline · setup needed';
+    const inputOption=$('voiceMode')?.querySelector('option[value="local"]');
+    if(inputOption){
+      inputOption.textContent=status.available?'Local offline':'Local offline · setup needed';
+    }
+    const outputOption=$('ttsMode')?.querySelector('option[value="local"]');
+    if(outputOption){
+      outputOption.textContent=status.local_tts?.available
+        ? 'Local system voice'
+        : 'Local system voice · setup needed';
     }
   }catch(_){}
 }
-function speakReply(text){
-  if(!('speechSynthesis' in window)||!text) return;
+async function speakReply(text){
+  const content=String(text||'').trim().slice(0,4000);
+  if(!content) return;
+  if(($('ttsMode')?.value||'browser')==='local'){
+    try{
+      if(activeLocalTtsAudio){
+        activeLocalTtsAudio.pause();
+        activeLocalTtsAudio.src='';
+        activeLocalTtsAudio=null;
+      }
+      const response=await fetch('/api/voice/synthesize',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({text:content,language:localVoiceLanguage(),rate:175})
+      });
+      if(!response.ok){
+        let detail;
+        try{detail=await response.json();}catch(_){}
+        throw new Error(detail?.error||`Local speech synthesis failed (${response.status}).`);
+      }
+      const blob=await response.blob();
+      if(!blob.size) throw new Error('Local speech synthesis returned empty audio.');
+      const objectUrl=URL.createObjectURL(blob);
+      const audio=new Audio(objectUrl);
+      activeLocalTtsAudio=audio;
+      audio.onended=()=>{
+        URL.revokeObjectURL(objectUrl);
+        if(activeLocalTtsAudio===audio) activeLocalTtsAudio=null;
+      };
+      audio.onerror=()=>{
+        URL.revokeObjectURL(objectUrl);
+        if(activeLocalTtsAudio===audio) activeLocalTtsAudio=null;
+      };
+      await audio.play();
+    }catch(error){
+      showDrawer('Local speech output unavailable',`<p>${esc(error.message||'Could not play local speech.')}</p><p>Install the optional requirements-tts.txt package and make sure the operating system has a voice for the selected language.</p>`);
+    }
+    return;
+  }
+  if(!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(String(text).slice(0,5000));
+  const utterance=new SpeechSynthesisUtterance(content);
   utterance.lang=$('voiceLanguage')?.value||'en-US';
   utterance.rate=1;
   window.speechSynthesis.speak(utterance);
